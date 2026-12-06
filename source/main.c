@@ -313,7 +313,7 @@ static void fetchWeather(void) {
 // push a progress line onto the top status screen (only when it changes)
 static void topProgress(const char* s) {
 	if (strcmp(statusLine, s) == 0) return;
-	snprintf(statusLine, sizeof(statusLine), "%s", s);
+	snprintf(statusLine, sizeof(statusLine), "%.95s", s);
 	renderTop();
 }
 
