@@ -67,18 +67,41 @@ static void cloudShape(int x, int y, int s, u8 color) {
 	tRect(x + 3 * s, y + 8 * s, 12 * s, 4 * s, color);
 }
 
+static void bubble(int cx, int cy, int r, u8 bg) {
+	tCircle(cx, cy, r, blendC(bg, P_WHITE, 60));
+	tCircle(cx, cy, r > 2 ? r - 2 : 1, blendC(bg, P_WHITE, 25));
+	if (r >= 4) tPixel(cx - r / 3, cy - r / 3, blendC(bg, P_WHITE, 120));
+}
+
+static void hills(int base, u8 c) {
+	tRect(0, base + 14, 256, 192 - base - 14, c);
+	for (int i = 0; i < 6; i++)
+		tCircle(-14 + i * 52, base + 34, 34, c);
+}
+
+// repaint a bottom-screen patch with the shared light background gradient
+static void bgPatch(int x, int y, int w, int h) {
+	for (int j = y; j < y + h; j++) {
+		u8 c = blendC(P_LBLUE, P_PALE, j * 256 / 192);
+		bRect(x, j, w, 1, c);
+	}
+}
+
 static void drawWallpaper(int cond, int isDay) {
 	switch (cond) {
 		case C_CLEAR:
 			if (isDay) {
 				tGrad(0, 192, P_SKY, P_PALE);
-				tCircle(206, 40, 26, P_SUN);
-				tCircle(206, 40, 20, P_PALE);
-				tCircle(206, 40, 15, P_PALE);
-				cloudShape(20, 150, 2, P_WHITE);
-				cloudShape(150, 170, 2, P_WHITE);
-				for (int i = 0; i < 6; i++)
-					tCircle(-20 + i * 60, 200, 34, P_GREEN);
+				tCircle(206, 44, 24, blendC(P_SUN, P_PALE, 90));
+				tCircle(206, 44, 18, P_SUN);
+				tCircle(202, 40, 12, blendC(P_SUN, P_WHITE, 130));
+				cloudShape(24, 140, 2, P_WHITE);
+				cloudShape(150, 162, 2, P_WHITE);
+				bubble(60, 56, 10, P_SKY);
+				bubble(170, 88, 6, P_SKY);
+				bubble(110, 28, 5, P_SKY);
+				hills(158, blendC(P_GREEN, P_WHITE, 45));
+				hills(172, P_GREEN);
 			} else {
 				tGrad(0, 192, P_NAVY, P_DEEP);
 				for (int i = 0; i < 50; i++) {
@@ -88,35 +111,43 @@ static void drawWallpaper(int cond, int isDay) {
 					tPixel(x, y, c);
 					if (i % 7 == 0) { tPixel(x + 1, y, c); tPixel(x, y + 1, c); }
 				}
+				tCircle(56, 42, 19, blendC(P_NAVY, P_WHITE, 45));
 				tCircle(56, 42, 15, P_WHITE);
-				tCircle(64, 37, 13, P_NAVY);
-				tCircle(200, 160, 30, P_NBLUE);
+				tCircle(63, 38, 13, P_NAVY);
+				bubble(150, 70, 7, P_DEEP);
+				bubble(220, 110, 5, P_DEEP);
+				tCircle(200, 176, 30, blendC(P_NAVY, P_DEEP, 128));
+				tCircle(60, 186, 30, blendC(P_NAVY, P_DEEP, 128));
 			}
 			break;
 		case C_PARTLY:
 			tGrad(0, 192, P_SKY, P_LBLUE);
-			tCircle(200, 36, 18, P_SUN);
-			tCircle(200, 36, 13, P_PALE);
-			cloudShape(150, 60, 2, P_WHITE);
-			cloudShape(20, 110, 3, P_CGRAY);
-			cloudShape(40, 120, 3, P_WHITE);
-			cloudShape(150, 160, 2, P_WHITE);
-			for (int i = 0; i < 6; i++)
-				tCircle(-20 + i * 60, 202, 34, P_GREEN);
+			tCircle(200, 40, 20, blendC(P_SUN, P_WHITE, 80));
+			tCircle(200, 40, 14, P_SUN);
+			cloudShape(150, 56, 2, P_WHITE);
+			cloudShape(20, 104, 3, P_CGRAY);
+			cloudShape(36, 114, 3, P_WHITE);
+			cloudShape(150, 156, 2, P_WHITE);
+			bubble(70, 50, 8, P_SKY);
+			hills(160, blendC(P_GREEN, P_WHITE, 45));
+			hills(174, P_GREEN);
 			break;
 		case C_CLOUDY:
-			tGrad(0, 192, P_STEEL, P_MGRAY);
-			cloudShape(10, 30, 3, P_CGRAY);
-			cloudShape(140, 60, 3, P_CGRAY);
-			cloudShape(30, 120, 3, P_WHITE);
-			cloudShape(150, 150, 2, P_WHITE);
+			tGrad(0, 192, P_LBLUE, P_PALE);
+			cloudShape(10, 24, 3, P_CGRAY);
+			cloudShape(140, 54, 3, P_CGRAY);
+			cloudShape(30, 112, 3, P_WHITE);
+			cloudShape(150, 144, 2, P_WHITE);
+			bubble(200, 90, 6, P_LBLUE);
+			hills(168, P_GREEN);
 			break;
 		case C_OVERCAST:
-			tGrad(0, 192, P_MGRAY, P_DGRAY);
+			tGrad(0, 192, P_STEEL, P_MGRAY);
 			cloudShape(20, 20, 3, P_CGRAY);
 			cloudShape(130, 40, 4, P_MGRAY);
 			cloudShape(60, 90, 3, P_CGRAY);
 			cloudShape(150, 140, 3, P_STEEL);
+			hills(170, blendC(P_GREEN, P_BLACK, 60));
 			break;
 		case C_FOG:
 			tGrad(0, 192, P_LGRAY, P_MGRAY);
@@ -185,9 +216,9 @@ static void drawWallpaper(int cond, int isDay) {
 
 static void topStatusScreen(void) {
 	drawWallpaper(C_CLEAR, 1);
-	tTextC(56, tr(L_APPNAME), P_WHITE, 3);
-	if (statusLine[0]) tTextC(110, statusLine, P_LGRAY, 1);
-	else tTextC(110, tr(L_LOADING), P_LGRAY, 1);
+	tShadowTextC(56, tr(L_APPNAME), P_WHITE, 3);
+	if (statusLine[0]) tShadowTextC(110, statusLine, P_WHITE, 1);
+	else tShadowTextC(110, tr(L_LOADING), P_WHITE, 1);
 }
 
 static void renderTop(void) {
@@ -231,30 +262,29 @@ static void renderTop(void) {
 		tText((256 - w) / 2, 96, cd, P_WHITE, 1);
 	}
 
-	// info card
-	tRoundRect(4, 112, 248, 76, 6, P_PANEL, P_BTNB);
-	tRect(6, 113, 244, 1, P_BTNH);
+	// frosted glass info card
+	tGlassRect(4, 112, 248, 76, 6, P_WHITE, P_BTN, P_BTNB);
 
 	int x0 = 14, x1 = 132;
 	int y = 122;
-	tText(x0, y, tr(L_FEELS), P_LGRAY, 1);
+	tText(x0, y, tr(L_FEELS), P_MGRAY, 1);
 	snprintf(buf, sizeof(buf), "%d\xF8", (int)lroundf(dispTemp(g_wx.feelsC)));
-	tText(x0 + 64, y, buf, P_WHITE, 1);
+	tText(x0 + 64, y, buf, P_DGRAY, 1);
 
-	tText(x0, y + 15, tr(L_HUM), P_LGRAY, 1);
+	tText(x0, y + 15, tr(L_HUM), P_MGRAY, 1);
 	snprintf(buf, sizeof(buf), "%d%%", g_wx.humidity);
-	tText(x0 + 64, y + 15, buf, P_WHITE, 1);
+	tText(x0 + 64, y + 15, buf, P_DGRAY, 1);
 
-	tText(x0, y + 30, tr(L_WIND), P_LGRAY, 1);
+	tText(x0, y + 30, tr(L_WIND), P_MGRAY, 1);
 	snprintf(buf, sizeof(buf), "%d km/h", (int)lroundf(g_wx.windKmh));
-	tText(x0 + 64, y + 30, buf, P_WHITE, 1);
+	tText(x0 + 64, y + 30, buf, P_DGRAY, 1);
 
-	tText(x1, y, tr(L_SUNRISE), P_LGRAY, 1);
-	tText(x1 + 68, y, g_wx.sunrise[0] ? g_wx.sunrise : "--:--", P_WHITE, 1);
-	tText(x1, y + 15, tr(L_SUNSET), P_LGRAY, 1);
-	tText(x1 + 68, y + 15, g_wx.sunset[0] ? g_wx.sunset : "--:--", P_WHITE, 1);
-	tText(x1, y + 30, tr(L_UPDATED), P_LGRAY, 1);
-	tText(x1 + 68, y + 30, g_wx.curTime, P_WHITE, 1);
+	tText(x1, y, tr(L_SUNRISE), P_MGRAY, 1);
+	tText(x1 + 68, y, g_wx.sunrise[0] ? g_wx.sunrise : "--:--", P_DGRAY, 1);
+	tText(x1, y + 15, tr(L_SUNSET), P_MGRAY, 1);
+	tText(x1 + 68, y + 15, g_wx.sunset[0] ? g_wx.sunset : "--:--", P_DGRAY, 1);
+	tText(x1, y + 30, tr(L_UPDATED), P_MGRAY, 1);
+	tText(x1 + 68, y + 30, g_wx.curTime, P_DGRAY, 1);
 }
 
 // ============================================================
@@ -344,7 +374,7 @@ static int geocode(const char* query, GeoResult* out, int max) {
 static int bMainPrev, bMainNext, bMainPlus, bMainWifi, bMainSet, bMainRef;
 
 static void drawMain(void) {
-	bGrad(0, 192, P_PANEL, P_BLACK);
+	bGrad(0, 192, P_LBLUE, P_PALE);
 	bMainPrev = bButton(4, 4, 30, 26, "<", false);
 	bMainNext = bButton(188, 4, 30, 26, ">", false);
 	bMainPlus = bButton(222, 4, 30, 26, "+", true);
@@ -353,26 +383,26 @@ static void drawMain(void) {
 		char nm[44];
 		snprintf(nm, sizeof(nm), "%.14s", g_cfg.cities[g_cfg.active].name);
 		int w = bTextW(nm, 1);
-		bText((256 - w) / 2, 13, nm, P_WHITE, 1);
+		bText((256 - w) / 2, 13, nm, P_DGRAY, 1);
 	}
 
 	if (!wxValid) {
-		bTextC(100, statusLine[0] ? statusLine : tr(L_LOADING), P_LGRAY, 1);
+		bTextC(100, statusLine[0] ? statusLine : tr(L_LOADING), P_MGRAY, 1);
 	} else {
 		// next hours cards
 		for (int i = 0; i < 4 && i < g_wx.nHours; i++) {
 			int cx = 2 + i * 62;
-			bRoundRect(cx, 36, 60, 44, 5, P_BTN, P_BTNB);
+			bGlassRect(cx, 36, 60, 44, 5, P_WHITE, P_BTN, P_BTNB);
 			char tmp[16];
 			snprintf(tmp, sizeof(tmp), "%s", g_wx.hourTime[i]);
 			int w = bTextW(tmp, 1);
-			bText(cx + (60 - w) / 2, 40, tmp, P_LGRAY, 1);
+			bText(cx + (60 - w) / 2, 40, tmp, P_MGRAY, 1);
 			char gl[2] = { condGlyph(g_wx.hourCond[i], 1), 0 };
 			w = bTextW(gl, 1);
 			bText(cx + (60 - w) / 2, 52, gl, P_CYAN, 1);
 			snprintf(tmp, sizeof(tmp), "%d\xF8", (int)lroundf(dispTemp(g_wx.hourTemp[i])));
 			w = bTextW(tmp, 1);
-			bText(cx + (60 - w) / 2, 66, tmp, P_WHITE, 1);
+			bText(cx + (60 - w) / 2, 66, tmp, P_DGRAY, 1);
 		}
 
 		// 6-day forecast
@@ -382,12 +412,12 @@ static void drawMain(void) {
 			char dt[8];
 			snprintf(dt, sizeof(dt), "%.2s/%.2s", g_wx.dayDate[i], g_wx.dayDate[i] + 3);
 			snprintf(line, sizeof(line), "%s", trDay(g_wx.dayDow[i]));
-			bText(8, ry, line, (i == 0) ? P_AMBER : P_LGRAY, 1);
-			bText(40, ry, dt, P_LGRAY, 1);
+			bText(8, ry, line, (i == 0) ? P_ORANGE : P_MGRAY, 1);
+			bText(40, ry, dt, P_MGRAY, 1);
 			char gl[2] = { condGlyph(g_wx.dayCond[i], 1), 0 };
 			bText(84, ry, gl, P_CYAN, 1);
 			snprintf(line, sizeof(line), "%3d\xF8", (int)lroundf(dispTemp(g_wx.dayMax[i])));
-			bText(120, ry, line, P_WHITE, 1);
+			bText(120, ry, line, P_DGRAY, 1);
 			snprintf(line, sizeof(line), "%3d\xF8", (int)lroundf(dispTemp(g_wx.dayMin[i])));
 			bText(184, ry, line, P_MGRAY, 1);
 		}
@@ -403,40 +433,40 @@ static GeoResult geo[8];
 static int bAddCancel;
 
 static void drawAdd(void) {
-	bGrad(0, 192, P_PANEL, P_BLACK);
-	bTextC(2, tr(L_ADDCITY), P_WHITE, 1);
-	bRoundRect(8, 14, 240, 24, 6, P_BTN, P_BTNB);
-	bText(16, 22, tr(L_SETUP_HINT), P_LGRAY, 1);
+	bGrad(0, 192, P_LBLUE, P_PALE);
+	bTextC(2, tr(L_ADDCITY), P_DGRAY, 1);
+	bGlassRect(8, 14, 240, 24, 6, P_WHITE, P_BTN, P_BTNB);
+	bText(16, 22, tr(L_SETUP_HINT), P_MGRAY, 1);
 	bAddCancel = bButton(78, 166, 100, 22, tr(L_CANCEL), false);
 	if (nGeo > 0) {
-		bText(8, 44, tr(L_RESULTS), P_LGRAY, 1);
+		bText(8, 44, tr(L_RESULTS), P_MGRAY, 1);
 		for (int i = 0; i < nGeo; i++) {
 			int ry = 56 + i * 17;
-			bRoundRect(6, ry, 244, 16, 4, P_BTN, P_BTNB);
+			bGlassRect(6, ry, 244, 16, 4, P_WHITE, P_BTN, P_BTNB);
 			char line[80];
 			snprintf(line, sizeof(line), "%.20s", geo[i].name);
-			bText(14, ry + 4, line, P_WHITE, 1);
+			bText(14, ry + 4, line, P_DGRAY, 1);
 			if (geo[i].region[0]) {
 				snprintf(line, sizeof(line), "%.24s", geo[i].region);
 				bText(140, ry + 4, line, P_MGRAY, 1);
 			}
 		}
 	} else if (statusLine[0]) {
-		bTextC(60, statusLine, P_LGRAY, 1);
+		bTextC(60, statusLine, P_MGRAY, 1);
 	}
 }
 
 static int bManageBack;
 static void drawManage(void) {
-	bGrad(0, 192, P_PANEL, P_BLACK);
-	bTextC(2, tr(L_RMCITY), P_WHITE, 1);
+	bGrad(0, 192, P_LBLUE, P_PALE);
+	bTextC(2, tr(L_RMCITY), P_DGRAY, 1);
 	for (int i = 0; i < g_cfg.nCities; i++) {
 		int ry = 20 + i * 20;
-		bRoundRect(6, ry, 200, 18, 4, P_BTN, P_BTNB);
+		bGlassRect(6, ry, 200, 18, 4, P_WHITE, P_BTN, P_BTNB);
 		char line[48];
 		snprintf(line, sizeof(line), "%s %.18s", i == g_cfg.active ? "*" : " ", g_cfg.cities[i].name);
-		bText(14, ry + 5, line, (i == g_cfg.active) ? P_AMBER : P_WHITE, 1);
-		bRoundRect(212, ry, 36, 18, 4, P_DGRAY, P_RED);
+		bText(14, ry + 5, line, (i == g_cfg.active) ? P_ORANGE : P_DGRAY, 1);
+		bRoundRect(212, ry, 36, 18, 4, P_RED, P_DGRAY);
 		bText(212 + 14, ry + 5, "x", P_WHITE, 1);
 	}
 	bManageBack = bButton(78, 164, 100, 24, tr(L_BACK), false);
@@ -451,23 +481,23 @@ static bool wifiBusy = false;
 static void wifiProgress(int status, const char* ip) {
 	snprintf(conLine1, sizeof(conLine1), "%s", assocStatusStr(status));
 	snprintf(conLine2, sizeof(conLine2), "%s", ip ? ip : "");
-	bRect(4, 148, 248, 40, P_PANEL);
-	bText(10, 152, conLine1, P_WHITE, 1);
-	if (conLine2[0]) bText(10, 164, conLine2, P_LGRAY, 1);
+	bgPatch(4, 148, 248, 40);
+	bText(10, 152, conLine1, P_DGRAY, 1);
+	if (conLine2[0]) bText(10, 164, conLine2, P_MGRAY, 1);
 }
 
 static void drawWifi(void) {
-	bGrad(0, 192, P_PANEL, P_BLACK);
+	bGrad(0, 192, P_LBLUE, P_PALE);
 	bWifiBack = bButton(4, 4, 44, 24, tr(L_BACK), false);
-	bTextC(10, tr(L_WIFI), P_WHITE, 1);
+	bTextC(10, tr(L_WIFI), P_DGRAY, 1);
 	bWifiRescan = bButton(196, 4, 56, 24, tr(L_RESCAN), false);
 
 	if (wifiIsConnected()) {
 		char buf[64];
 		snprintf(buf, sizeof(buf), "%s  (%s)", tr(L_CONNECTED), wifiIpStr());
-		bText(8, 34, buf, P_LIME, 1);
+		bText(8, 34, buf, P_GREEN, 1);
 	} else {
-		bText(8, 34, tr(L_NOTCONN), P_LGRAY, 1);
+		bText(8, 34, tr(L_NOTCONN), P_MGRAY, 1);
 	}
 
 	if (nAps < 0) {
@@ -477,34 +507,34 @@ static void drawWifi(void) {
 	} else {
 		for (int i = 0; i < nAps && i < 7; i++) {
 			int ry = 50 + i * 17;
-			bRoundRect(4, ry, 248, 16, 4, P_BTN, P_BTNB);
-			bWifiBars(10, ry + 2, (int)wlanCalcSignalStrength(apList[i].rssi), P_WHITE);
+			bGlassRect(4, ry, 248, 16, 4, P_WHITE, P_BTN, P_BTNB);
+			bWifiBars(10, ry + 2, (int)wlanCalcSignalStrength(apList[i].rssi), P_DGRAY);
 			char ssid[28];
 			if (apList[i].ssid_len)
 				snprintf(ssid, sizeof(ssid), "%.19s", apList[i].ssid);
 			else
 				snprintf(ssid, sizeof(ssid), "%s", tr(L_HIDDEN));
-			bText(34, ry + 4, ssid, P_WHITE, 1);
+			bText(34, ry + 4, ssid, P_DGRAY, 1);
 			unsigned mask = apList[i].auth_mask;
 			if (!wifiTwlMode() && (mask & ~0xFu)) {
-				bText(226, ry + 4, "DSi", P_AMBER, 1);
+				bText(226, ry + 4, "DSi", P_ORANGE, 1);
 			} else if (mask & ~1u) {
-				bText(230, ry + 4, "\xCA", P_LGRAY, 1);
+				bText(230, ry + 4, "\xCA", P_MGRAY, 1);
 			}
 		}
 	}
 
 	if (conLine1[0]) {
-		bRoundRect(4, 172, 248, 18, 4, P_PANEL, P_BTNB);
-		bText(10, 175, conLine1, P_WHITE, 1);
-		if (conLine2[0]) bText(130, 175, conLine2, P_LGRAY, 1);
+		bGlassRect(4, 172, 248, 18, 4, P_WHITE, P_BTN, P_BTNB);
+		bText(10, 175, conLine1, P_DGRAY, 1);
+		if (conLine2[0]) bText(130, 175, conLine2, P_MGRAY, 1);
 	}
 }
 
 static int bSetBack;
 static void drawSettings(void) {
-	bGrad(0, 192, P_PANEL, P_BLACK);
-	bTextC(2, tr(L_SETTINGS), P_WHITE, 1);
+	bGrad(0, 192, P_LBLUE, P_PALE);
+	bTextC(2, tr(L_SETTINGS), P_DGRAY, 1);
 
 	static const char* const langNames[LANG_COUNT] = {
 		"English", "Francais", "Deutsch", "Italiano", "Espanol"
@@ -516,10 +546,10 @@ static void drawSettings(void) {
 	};
 	for (int i = 0; i < 3; i++) {
 		int ry = 18 + i * 40;
-		bRoundRect(6, ry, 244, 34, 6, P_BTN, P_BTNB);
-		bText(16, ry + 13, rows[i].label, P_LGRAY, 1);
+		bGlassRect(6, ry, 244, 34, 6, P_WHITE, P_BTN, P_BTNB);
+		bText(16, ry + 13, rows[i].label, P_MGRAY, 1);
 		int vw = bTextW(rows[i].value, 1);
-		bText(160 - vw / 2, ry + 13, rows[i].value, P_WHITE, 1);
+		bText(160 - vw / 2, ry + 13, rows[i].value, P_DGRAY, 1);
 		bText(120, ry + 13, "<", P_CYAN, 1);
 		bText(212, ry + 13, ">", P_CYAN, 1);
 	}
@@ -542,17 +572,17 @@ static void drawSettings(void) {
 static void slotsProgress(int slot, int status, const char* ip) {
 	char buf[96];
 	snprintf(buf, sizeof(buf), tr(L_ST_SLOT), slot);
-	bRect(0, 60, 256, 40, P_PANEL);
-	bTextC(62, buf, P_WHITE, 1);
-	bTextC(76, assocStatusStr(status), P_LGRAY, 1);
-	if (ip) bTextC(90, ip, P_LIME, 1);
+	bgPatch(0, 60, 256, 40);
+	bTextC(62, buf, P_DGRAY, 1);
+	bTextC(76, assocStatusStr(status), P_MGRAY, 1);
+	if (ip) bTextC(90, ip, P_GREEN, 1);
 }
 
 static bool connectSlotsScreen(void) {
 	bClear();
-	bGrad(0, 192, P_PANEL, P_BLACK);
-	bTextC(20, tr(L_CONNECTING), P_WHITE, 2);
-	bTextC(50, tr(L_ST_INIT), P_LGRAY, 1);
+	bGrad(0, 192, P_LBLUE, P_PALE);
+	bTextC(20, tr(L_CONNECTING), P_DGRAY, 2);
+	bTextC(50, tr(L_ST_INIT), P_MGRAY, 1);
 	swiWaitForVBlank();
 
 	if (!wifiInitRadio()) {
@@ -562,7 +592,7 @@ static bool connectSlotsScreen(void) {
 
 	int ok = wifiAutoConnectSlots(60 * 45, 2, slotsProgress);
 	if (ok) {
-		bTextC(70, tr(L_ST_OK), P_LIME, 1);
+		bTextC(70, tr(L_ST_OK), P_GREEN, 1);
 		return true;
 	}
 	return false;
@@ -583,8 +613,8 @@ static void doScan(void) {
 	conLine1[0] = 0;
 	conLine2[0] = 0;
 	bClear();
-	bGrad(0, 192, P_PANEL, P_BLACK);
-	bTextC(80, tr(L_WIFI_SCAN), P_LGRAY, 1);
+	bGrad(0, 192, P_LBLUE, P_PALE);
+	bTextC(80, tr(L_WIFI_SCAN), P_MGRAY, 1);
 	swiWaitForVBlank();
 	nAps = wifiScan(apList, 16, 60 * 8);
 	apTapped = -1;
@@ -627,9 +657,9 @@ static void interactiveConnect(WlanBssDesc* ap, const char* presetKey, int prese
 	char ssid[40];
 	if (ap->ssid_len) snprintf(ssid, sizeof(ssid), "%.28s", ap->ssid);
 	else snprintf(ssid, sizeof(ssid), "%s", tr(L_HIDDEN));
-	bRoundRect(4, 148, 248, 40, 6, P_PANEL, P_BTNB);
-	bText(10, 152, tr(L_ST_CONN), P_LGRAY, 1);
-	bText(10, 164, ssid, P_WHITE, 1);
+	bGlassRect(4, 148, 248, 40, 6, P_WHITE, P_BTN, P_BTNB);
+	bText(10, 152, tr(L_ST_CONN), P_MGRAY, 1);
+	bText(10, 164, ssid, P_DGRAY, 1);
 
 	int rc = wifiConnectAP(ap, authType, key, wifiProgress);
 	if (rc == WC_OK) {
@@ -651,12 +681,12 @@ static bool tryStoredWifi(void) {
 			memcmp(apList[i].ssid, g_cfg.wifiSsid, apList[i].ssid_len) == 0) {
 			char ssid[40];
 			snprintf(ssid, sizeof(ssid), "%.28s", g_cfg.wifiSsid);
-			bRoundRect(4, 148, 248, 40, 6, P_PANEL, P_BTNB);
-			bText(10, 152, tr(L_ST_CONN), P_LGRAY, 1);
-			bText(10, 164, ssid, P_WHITE, 1);
+			bGlassRect(4, 148, 248, 40, 6, P_WHITE, P_BTN, P_BTNB);
+			bText(10, 152, tr(L_ST_CONN), P_MGRAY, 1);
+			bText(10, 164, ssid, P_DGRAY, 1);
 			int rc = wifiConnectAP(&apList[i], g_cfg.wifiType, g_cfg.wifiKey, wifiProgress);
 			if (rc == WC_OK) {
-				bText(10, 176, tr(L_ST_OK), P_LIME, 1);
+				bText(10, 176, tr(L_ST_OK), P_GREEN, 1);
 				return true;
 			}
 		}
@@ -778,10 +808,10 @@ int main(void) {
 					char q[64] = "";
 					if (uiKeyboard(q, sizeof(q), tr(L_SEARCH)) == 1 && q[0]) {
 						bClear();
-						bGrad(0, 192, P_PANEL, P_BLACK);
-						bText(8, 8, tr(L_SEARCH), P_LGRAY, 1);
-						bText(8, 20, q, P_WHITE, 1);
-						bTextC(40, tr(L_LOADING), P_LGRAY, 1);
+						bGrad(0, 192, P_LBLUE, P_PALE);
+						bText(8, 8, tr(L_SEARCH), P_MGRAY, 1);
+						bText(8, 20, q, P_DGRAY, 1);
+						bTextC(40, tr(L_LOADING), P_MGRAY, 1);
 						swiWaitForVBlank();
 						nGeo = geocode(q, geo, 6);
 						if (nGeo == 0) {

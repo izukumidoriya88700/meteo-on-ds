@@ -5,40 +5,86 @@
 #include <wfc.h>
 #include <math.h>
 
+// Frutiger Aero palette: light glass blues, glossy whites, vivid accents
 static const u16 palData[32] = {
 	RGB15(0, 0, 0),        // 0 black
 	RGB15(31, 31, 31),     // 1 white
-	RGB15(26, 28, 31),     // 2 light gray
-	RGB15(17, 19, 24),     // 3 mid gray
-	RGB15(8, 10, 15),      // 4 dark gray
-	RGB15(1, 2, 6),        // 5 navy (night)
-	RGB15(3, 5, 11),       // 6 night blue
-	RGB15(7, 14, 26),      // 7 sky blue
-	RGB15(17, 24, 38),     // 8 light blue
-	RGB15(28, 30, 31),     // 9 pale
-	RGB15(31, 26, 6),      // 10 sun yellow
-	RGB15(31, 18, 3),      // 11 orange
-	RGB15(9, 11, 17),      // 12 slate (rain)
-	RGB15(16, 18, 23),     // 13 steel
-	RGB15(30, 30, 31),     // 14 cloud white
-	RGB15(21, 23, 26),     // 15 cloud gray
-	RGB15(9, 5, 21),       // 16 purple (storm)
-	RGB15(14, 10, 28),     // 17 light purple
-	RGB15(8, 24, 14),      // 18 green
-	RGB15(30, 8, 8),       // 19 red
-	RGB15(12, 26, 30),     // 20 cyan
-	RGB15(4, 8, 20),       // 21 deep blue
-	RGB15(6, 8, 14),       // 22 panel
-	RGB15(10, 13, 22),     // 23 button fill
-	RGB15(20, 24, 34),     // 24 button border
-	RGB15(15, 19, 29),     // 25 button highlight
-	RGB15(10, 20, 31),     // 26 accent blue
-	RGB15(19, 27, 31),     // 27 accent light
-	RGB15(31, 21, 5),      // 28 amber
-	RGB15(14, 28, 12),     // 29 lime
-	RGB15(25, 28, 31),     // 30 snow light
-	RGB15(5, 14, 18),      // 31 dark teal
+	RGB15(23, 26, 30),     // 2 light silver
+	RGB15(14, 17, 22),     // 3 mid gray (secondary text)
+	RGB15(6, 9, 14),       // 4 dark gray (main text on glass)
+	RGB15(2, 6, 17),       // 5 navy (night sky top)
+	RGB15(4, 10, 25),      // 6 night blue
+	RGB15(13, 23, 31),     // 7 sky blue (day top)
+	RGB15(20, 27, 31),     // 8 light blue (day bottom)
+	RGB15(29, 31, 31),     // 9 pale horizon
+	RGB15(31, 29, 10),     // 10 sun yellow
+	RGB15(31, 20, 5),      // 11 orange
+	RGB15(11, 14, 21),     // 12 slate (rain)
+	RGB15(17, 20, 27),     // 13 steel
+	RGB15(31, 31, 31),     // 14 cloud white
+	RGB15(22, 25, 29),     // 15 cloud shadow gray
+	RGB15(14, 8, 27),      // 16 purple (storm)
+	RGB15(22, 15, 31),     // 17 light purple
+	RGB15(11, 26, 14),     // 18 green (hills)
+	RGB15(30, 9, 8),       // 19 red
+	RGB15(4, 15, 19),      // 20 dark teal (glyphs on glass)
+	RGB15(6, 13, 30),      // 21 deep Vista blue
+	RGB15(22, 26, 31),     // 22 light glass panel
+	RGB15(25, 28, 31),     // 23 glass button fill
+	RGB15(14, 18, 26),     // 24 glass border
+	RGB15(31, 31, 31),     // 25 gloss white
+	RGB15(7, 14, 29),      // 26 accent Vista blue
+	RGB15(16, 24, 31),     // 27 accent light
+	RGB15(31, 22, 7),      // 28 amber
+	RGB15(14, 29, 12),     // 29 lime
+	RGB15(27, 30, 31),     // 30 snow light
+	RGB15(5, 13, 17),      // 31 dark teal
 };
+
+// ============================================================
+// dynamic 256-color palette (gradients and glass get real colors,
+// not truncated RGB15 indices)
+// ============================================================
+static u16 dynPal[256];
+static int dynCount = 32;
+static bool palHwReady = false;
+
+static void palCommit(int idx) {
+	if (palHwReady) {
+		BG_PALETTE[idx] = dynPal[idx];
+		BG_PALETTE_SUB[idx] = dynPal[idx];
+	}
+}
+
+u8 palIdx(u16 rgb15) {
+	for (int i = 0; i < dynCount; i++)
+		if (dynPal[i] == rgb15) return (u8)i;
+	if (dynCount < 256) {
+		dynPal[dynCount] = rgb15;
+		palCommit(dynCount);
+		return (u8)(dynCount++);
+	}
+	int best = 0, bestD = 1 << 30;
+	int r = rgb15 & 31, g = (rgb15 >> 5) & 31, b = (rgb15 >> 10) & 31;
+	for (int i = 0; i < dynCount; i++) {
+		u16 c = dynPal[i];
+		int dr = (int)(c & 31) - r, dg = (int)((c >> 5) & 31) - g, db = (int)((c >> 10) & 31) - b;
+		int d = dr * dr + dg * dg + db * db;
+		if (d < bestD) { bestD = d; best = i; }
+	}
+	return (u8)best;
+}
+
+u8 blendC(u8 c0, u8 c1, int t) {
+	if (t <= 0) return c0;
+	if (t >= 256) return c1;
+	t = (t >> 4) << 4;
+	u16 a = dynPal[c0], b = dynPal[c1];
+	int r = (int)(a & 31) + ((int)(b & 31) - (int)(a & 31)) * t / 256;
+	int g = (int)((a >> 5) & 31) + ((int)((b >> 5) & 31) - (int)((a >> 5) & 31)) * t / 256;
+	int bl = (int)((a >> 10) & 31) + ((int)((b >> 10) & 31) - (int)((a >> 10) & 31)) * t / 256;
+	return palIdx(RGB15(r, g, bl));
+}
 
 // ============================================================
 // shared glyph blitter (font bits are LSB-first: bit 0 = leftmost pixel)
@@ -103,10 +149,7 @@ void tRect(int x, int y, int w, int h, u8 color) {
 void tGrad(int y0, int y1, u8 c0, u8 c1) {
 	for (int y = y0; y < y1; y++) {
 		int t = (y1 > y0) ? (y - y0) * 256 / (y1 - y0) : 0;
-		u16 a = palData[c0], b = palData[c1];
-		int r0 = a & 31, g0 = (a >> 5) & 31, b0 = (a >> 10) & 31;
-		int r1 = b & 31, g1 = (b >> 5) & 31, b1 = (b >> 10) & 31;
-		u8 c = RGB15(r0 + (r1 - r0) * t / 256, g0 + (g1 - g0) * t / 256, b0 + (b1 - b0) * t / 256);
+		u8 c = blendC(c0, c1, t);
 		for (int x = 0; x < 256; x++) px(x, y, c);
 	}
 }
@@ -298,12 +341,58 @@ void bRect(int x, int y, int w, int h, u8 color) {
 void bGrad(int y0, int y1, u8 c0, u8 c1) {
 	for (int y = y0; y < y1; y++) {
 		int t = (y1 > y0) ? (y - y0) * 256 / (y1 - y0) : 0;
-		u16 a = palData[c0], b = palData[c1];
-		int r0 = a & 31, g0 = (a >> 5) & 31, b0 = (a >> 10) & 31;
-		int r1 = b & 31, g1 = (b >> 5) & 31, b1 = (b >> 10) & 31;
-		u8 c = RGB15(r0 + (r1 - r0) * t / 256, g0 + (g1 - g0) * t / 256, b0 + (b1 - b0) * t / 256);
+		u8 c = blendC(c0, c1, t);
 		for (int x = 0; x < 256; x++) bpx(x, y, c);
 	}
+}
+
+// ---- frosted glass rectangles (gradient + top gloss) ----
+static void glassFillTop(int x, int y, int w, int h, int r, u8 cTop, u8 cBot) {
+	if (w <= 0 || h <= 0) return;
+	int gloss = h * 45 / 100;
+	for (int j = 0; j < h; j++) {
+		int in = rInset(r, j, h);
+		int ww = w - 2 * in;
+		if (ww <= 0) continue;
+		u8 c = blendC(cTop, cBot, j * 256 / (h > 1 ? h - 1 : 1));
+		if (j < gloss) c = blendC(c, P_BTNH, 56);
+		for (int i = 0; i < ww; i++) px(x + in + i, y + j, c);
+	}
+	int inB = rInset(r, h - 1, h);
+	if (w - 2 * inB > 0) tRect(x + inB, y + h - 1, w - 2 * inB, 1, blendC(cBot, P_BLACK, 40));
+}
+
+static void glassFillBot(int x, int y, int w, int h, int r, u8 cTop, u8 cBot) {
+	if (w <= 0 || h <= 0) return;
+	int gloss = h * 45 / 100;
+	for (int j = 0; j < h; j++) {
+		int in = rInset(r, j, h);
+		int ww = w - 2 * in;
+		if (ww <= 0) continue;
+		u8 c = blendC(cTop, cBot, j * 256 / (h > 1 ? h - 1 : 1));
+		if (j < gloss) c = blendC(c, P_BTNH, 56);
+		for (int i = 0; i < ww; i++) bpx(x + in + i, y + j, c);
+	}
+	int inB = rInset(r, h - 1, h);
+	if (w - 2 * inB > 0) bRect(x + inB, y + h - 1, w - 2 * inB, 1, blendC(cBot, P_BLACK, 40));
+}
+
+void tGlassRect(int x, int y, int w, int h, int r, u8 cTop, u8 cBot, u8 border) {
+	if (w < 4 || h < 4) { tRect(x, y, w, h, cTop); return; }
+	if (r * 2 > h) r = h / 2;
+	if (r * 2 > w) r = w / 2;
+	if (border != cTop && border != cBot) tRoundRect(x, y, w, h, r, border, border);
+	if (r > 1) r -= 1;
+	glassFillTop(x + 1, y + 1, w - 2, h - 2, r, cTop, cBot);
+}
+
+void bGlassRect(int x, int y, int w, int h, int r, u8 cTop, u8 cBot, u8 border) {
+	if (w < 4 || h < 4) { bRect(x, y, w, h, cTop); return; }
+	if (r * 2 > h) r = h / 2;
+	if (r * 2 > w) r = w / 2;
+	if (border != cTop && border != cBot) bRoundRect(x, y, w, h, r, border, border);
+	if (r > 1) r -= 1;
+	glassFillBot(x + 1, y + 1, w - 2, h - 2, r, cTop, cBot);
 }
 
 void bRoundRect(int x, int y, int w, int h, int r, u8 fill, u8 border) {
@@ -356,19 +445,16 @@ int bButton(int x, int y, int w, int h, const char* label, bool accent) {
 	if (nBtns >= MAX_BTNS) return -1;
 	int id = nBtns++;
 
-	// drop shadow
 	bRoundRect(x + 1, y + 2, w, h, 5, P_BLACK, P_BLACK);
-	// body
-	u8 fill = accent ? P_ACCENT : P_BTN;
-	u8 bord = accent ? P_ACCENT2 : P_BTNB;
-	bRoundRect(x, y, w, h, 5, fill, bord);
-	// top highlight
-	for (int i = x + 4; i < x + w - 4; i++) bpx(i, y + 2, accent ? P_ACCENT2 : P_BTNH);
-	// label
+	if (accent) {
+		bGlassRect(x, y, w, h, 5, P_ACCENT2, P_ACCENT, P_DEEP);
+	} else {
+		bGlassRect(x, y, w, h, 5, P_WHITE, P_BTN, P_BTNB);
+	}
 	int lw = textW(label, 1);
 	int lx = x + (w - lw) / 2, ly = y + (h - 8) / 2;
 	if (lw > w - 6) lx = x + 3;
-	bText(lx, ly, label, P_WHITE, 1);
+	bText(lx, ly, label, accent ? P_WHITE : P_DGRAY, 1);
 	return id;
 }
 
@@ -415,7 +501,7 @@ void uiAckTap(void) {
 // on-screen keyboard (blocking, graphical)
 // ============================================================
 static const char* kbRowsLower[3] = { "1234567890", "qwertyuiop", "asdfghjkl" };
-static const char* kbRowsSym[3] = { "!\"#$%&'()", "*+,-./:;<", "=>?@[\\]^_" };
+static const char* kbRowsSym[3] = { "!\"#$%&'()", "*+,-./:;<", "=>?@[\\]" };
 
 #define KB_X0 8
 #define KB_KEYW 23
@@ -438,15 +524,15 @@ int uiKeyboard(char* out, int maxLen, const char* title) {
 		if (pressed & KEY_B) { res = 0; break; }
 
 		bClear();
-		bGrad(0, 192, P_PANEL, P_BLACK);
-		bText(8, 3, title, P_LGRAY, 1);
+		bGrad(0, 192, P_LBLUE, P_PALE);
+		bText(8, 3, title, P_MGRAY, 1);
 
 		// input field
-		bRoundRect(8, 15, 240, 26, 6, P_BTN, P_BTNB);
+		bGlassRect(8, 15, 240, 26, 6, P_WHITE, P_BTN, P_BTNB);
 		char line[80];
 		if (len > 28) snprintf(line, sizeof(line), "...%s_", out + len - 24);
 		else snprintf(line, sizeof(line), "%s_", out);
-		bText(16, 24, line, P_WHITE, 1);
+		bText(16, 24, line, P_DGRAY, 1);
 
 		const char** rows = sym ? kbRowsSym : kbRowsLower;
 		for (int r = 0; r < 3; r++) {
@@ -458,34 +544,34 @@ int uiKeyboard(char* out, int maxLen, const char* title) {
 				if (!sym && upper && ch >= 'a' && ch <= 'z') ch = ch - 'a' + 'A';
 				char key[2] = { ch, 0 };
 				int kx = x0 + k * KB_PITCH;
-				bRoundRect(kx, y, KB_KEYW, KB_KEYH, 4, P_BTN, P_BTNB);
-				bText(kx + (KB_KEYW - 8) / 2, y + (KB_KEYH - 8) / 2, key, P_WHITE, 1);
+				bGlassRect(kx, y, KB_KEYW, KB_KEYH, 4, P_WHITE, P_BTN, P_BTNB);
+				bText(kx + (KB_KEYW - 8) / 2, y + (KB_KEYH - 8) / 2, key, P_DGRAY, 1);
 			}
 		}
 
-		// row 3: sym toggle + zxcvbnm + backspace
+		// row 3: sym toggle + zxcvbnm (7 keys) + backspace
 		int r3y = 52 + 3 * (KB_KEYH + 3);
-		bRoundRect(KB_X0, r3y, 35, KB_KEYH, 4, sym ? P_ACCENT : P_BTN, sym ? P_ACCENT2 : P_BTNB);
-		bText(KB_X0 + 6, r3y + 7, sym ? "&12" : "#+=", P_WHITE, 1);
-		const char* low3 = sym ? "^~`|{}" : "zxcvbnm";
-		int lx0 = KB_X0 + 39;
-		for (int k = 0; k < 6; k++) {
+		bGlassRect(KB_X0, r3y, 30, KB_KEYH, 4, sym ? P_ACCENT2 : P_WHITE, sym ? P_ACCENT : P_BTN, sym ? P_DEEP : P_BTNB);
+		bText(KB_X0 + 3, r3y + 7, sym ? "&12" : "#+=", sym ? P_WHITE : P_DGRAY, 1);
+		const char* low3 = sym ? "^~`|{}_" : "zxcvbnm";
+		int lx0 = KB_X0 + 34;
+		for (int k = 0; k < 7; k++) {
 			char ch = low3[k];
 			if (!sym && upper && ch >= 'a' && ch <= 'z') ch = ch - 'a' + 'A';
 			char key[2] = { ch, 0 };
-			bRoundRect(lx0 + k * KB_PITCH, r3y, KB_KEYW, KB_KEYH, 4, P_BTN, P_BTNB);
-			bText(lx0 + k * KB_PITCH + (KB_KEYW - 8) / 2, r3y + (KB_KEYH - 8) / 2, key, P_WHITE, 1);
+			bGlassRect(lx0 + k * KB_PITCH, r3y, KB_KEYW, KB_KEYH, 4, P_WHITE, P_BTN, P_BTNB);
+			bText(lx0 + k * KB_PITCH + (KB_KEYW - 8) / 2, r3y + (KB_KEYH - 8) / 2, key, P_DGRAY, 1);
 		}
-		bRoundRect(247 - 56, r3y, 56, KB_KEYH, 4, P_BTN, P_BTNB);
-		bText(247 - 56 + 16, r3y + 7, "<--", P_WHITE, 1);
+		bGlassRect(213, r3y, 34, KB_KEYH, 4, P_WHITE, P_BTN, P_BTNB);
+		bText(213 + 4, r3y + 7, "<--", P_DGRAY, 1);
 
 		// row 4: shift + space + OK
 		int r4y = r3y + KB_KEYH + 3;
-		bRoundRect(KB_X0, r4y, 52, KB_KEYH, 4, upper ? P_ACCENT : P_BTN, upper ? P_ACCENT2 : P_BTNB);
-		bText(KB_X0 + 14, r4y + 7, upper ? "abc" : "ABC", P_WHITE, 1);
-		bRoundRect(KB_X0 + 56, r4y, 104, KB_KEYH, 4, P_BTN, P_BTNB);
-		bText(KB_X0 + 56 + 48, r4y + 7, "_", P_LGRAY, 1);
-		bRoundRect(KB_X0 + 164, r4y, 75, KB_KEYH, 4, P_GREEN, P_LIME);
+		bGlassRect(KB_X0, r4y, 52, KB_KEYH, 4, upper ? P_ACCENT2 : P_WHITE, upper ? P_ACCENT : P_BTN, upper ? P_DEEP : P_BTNB);
+		bText(KB_X0 + 14, r4y + 7, upper ? "abc" : "ABC", upper ? P_WHITE : P_DGRAY, 1);
+		bGlassRect(KB_X0 + 56, r4y, 104, KB_KEYH, 4, P_WHITE, P_BTN, P_BTNB);
+		bText(KB_X0 + 56 + 48, r4y + 7, "_", P_MGRAY, 1);
+		bGlassRect(KB_X0 + 164, r4y, 75, KB_KEYH, 4, P_LIME, P_GREEN, P_GREEN);
 		bText(KB_X0 + 164 + 30, r4y + 7, "OK", P_WHITE, 1);
 
 		bTextC(r4y + KB_KEYH + 5, "B = cancel", P_MGRAY, 1);
@@ -512,11 +598,11 @@ int uiKeyboard(char* out, int maxLen, const char* title) {
 				}
 			}
 			if (!hit && cy >= r3y && cy < r3y + KB_KEYH) {
-				if (cx >= KB_X0 && cx < KB_X0 + 35) { sym = !sym; hit = 2; }
-				else if (cx >= 247 - 56) { if (len > 0) out[--len] = 0; hit = 2; }
-				else if (cx >= lx0 && cx < lx0 + 6 * KB_PITCH) {
+				if (cx >= KB_X0 && cx < KB_X0 + 30) { sym = !sym; hit = 2; }
+				else if (cx >= 213) { if (len > 0) out[--len] = 0; hit = 2; }
+				else if (cx >= lx0 && cx < lx0 + 7 * KB_PITCH) {
 					int k = (cx - lx0) / KB_PITCH;
-					if (k >= 0 && k < 6) {
+					if (k >= 0 && k < 7) {
 						char ch = low3[k];
 						if (!sym && upper && ch >= 'a' && ch <= 'z') ch = ch - 'a' + 'A';
 						addCh = ch;
@@ -567,10 +653,9 @@ void uiInit(void) {
 	bgSetPriority(bgBot, 3);
 	bfb = (u8*)bgGetGfxPtr(bgBot);
 
-	for (int i = 0; i < 32; i++) {
-		BG_PALETTE[i] = palData[i];
-		BG_PALETTE_SUB[i] = palData[i];
-	}
+	for (int i = 0; i < 32; i++) dynPal[i] = palData[i];
+	palHwReady = true;
+	for (int i = 0; i < 32; i++) palCommit(i);
 	tClear();
 	bClear();
 }

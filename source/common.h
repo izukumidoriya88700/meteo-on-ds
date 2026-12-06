@@ -66,6 +66,7 @@ int httpGet(const char* host, const char* path, char* out, int outSize);
 
 // ui
 void uiInit(void);
+u8   blendC(u8 c0, u8 c1, int t);           // blend two palette colors (t: 0..256)
 int  uiButtonTouch(void);                 // returns pressed button id this frame or -1
 void uiFrameStart(void);
 void uiFrameEnd(void);
@@ -78,9 +79,12 @@ void tHLine(int x0, int x1, int y, u8 color);
 void tVLine(int x, int y0, int y1, u8 color);
 void tCircle(int cx, int cy, int r, u8 color);
 void tRoundRect(int x, int y, int w, int h, int r, u8 fill, u8 border);
+void tGlassRect(int x, int y, int w, int h, int r, u8 cTop, u8 cBot, u8 border);
 void tText(int x, int y, const char* utf8, u8 color, int scale);
 int  tTextW(const char* utf8, int scale);
 void tTextC(int y, const char* utf8, u8 color, int scale);
+void tShadowText(int x, int y, const char* utf8, u8 color, int scale);
+void tShadowTextC(int y, const char* utf8, u8 color, int scale);
 void drawWeatherIcon(int cond, int isDay, int x, int y, int scale, u8 bgColor);
 void drawWifiBars(int x, int y, int level, u8 color);
 void tPixel(int x, int y, u8 color);
@@ -90,6 +94,7 @@ void bClear(void);
 void bRect(int x, int y, int w, int h, u8 color);
 void bGrad(int y0, int y1, u8 c0, u8 c1);
 void bRoundRect(int x, int y, int w, int h, int r, u8 fill, u8 border);
+void bGlassRect(int x, int y, int w, int h, int r, u8 cTop, u8 cBot, u8 border);
 void bText(int x, int y, const char* utf8, u8 color, int scale);
 int  bTextW(const char* utf8, int scale);
 void bTextC(int y, const char* utf8, u8 color, int scale);
