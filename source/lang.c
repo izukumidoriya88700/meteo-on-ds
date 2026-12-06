@@ -60,6 +60,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Refresh",
 		"Cannot remove the last city",
 		"No results",
+		"Bad key length",
+		"WPA needs DSi mode",
 	},
 	// ---------- FRANCAIS ----------
 	{
@@ -119,6 +121,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Actualiser",
 		"Impossible de retirer la dernière ville",
 		"Aucun résultat",
+		"Longueur de clé invalide",
+		"Le WPA exige le mode DSi",
 	},
 	// ---------- DEUTSCH ----------
 	{
@@ -178,6 +182,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Aktualisieren",
 		"Letzte Stadt kann nicht entfernt werden",
 		"Keine Ergebnisse",
+		"Ungültige Schlüssellänge",
+		"WPA benötigt den DSi-Modus",
 	},
 	// ---------- ITALIANO ----------
 	{
@@ -237,6 +243,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Aggiorna",
 		"Impossibile rimuovere l'ultima città",
 		"Nessun risultato",
+		"Lunghezza chiave non valida",
+		"Il WPA richiede la modalità DSi",
 	},
 	// ---------- ESPAÑOL ----------
 	{
@@ -296,6 +304,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Actualizar",
 		"No se puede quitar la última ciudad",
 		"Sin resultados",
+		"Longitud de clave inválida",
+		"WPA requiere modo DSi",
 	},
 };
 

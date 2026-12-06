@@ -58,6 +58,8 @@ enum {
 	L_REFRESH,
 	L_CANNOT_DEL,
 	L_NORESULTS,
+	L_ST_BADKEY,
+	L_ST_WPA,
 	L_COUNT
 };
 

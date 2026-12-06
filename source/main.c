@@ -1,4 +1,3 @@
-#include "common.h"
 #include "lang.h"
 #include "weather.h"
 #include "wifi.h"
@@ -22,9 +21,11 @@ static View prevView = V_MAIN;
 static char statusLine[96] = "";
 static char conLine1[96] = "";
 static char conLine2[96] = "";
+static bool needRedraw = true;
 
 static void setStatus(const char* s) {
 	snprintf(statusLine, sizeof(statusLine), "%s", s);
+	needRedraw = true;
 }
 
 const char* assocStatusStr(int st) {
@@ -59,77 +60,122 @@ static float dispTemp(float c) {
 // ============================================================
 // top screen rendering
 // ============================================================
+static void cloudShape(int x, int y, int s, u8 color) {
+	tCircle(x + 5 * s, y + 9 * s, 3 * s, color);
+	tCircle(x + 9 * s, y + 6 * s, 4 * s, color);
+	tCircle(x + 13 * s, y + 9 * s, 3 * s, color);
+	tRect(x + 3 * s, y + 8 * s, 12 * s, 4 * s, color);
+}
+
 static void drawWallpaper(int cond, int isDay) {
 	switch (cond) {
 		case C_CLEAR:
 			if (isDay) {
-				tGrad(0, 192, P_SKY, P_LBLUE);
-				tCircle(206, 34, 16, P_SUN);
-				tCircle(206, 34, 12, P_PALE);
+				tGrad(0, 192, P_SKY, P_PALE);
+				tCircle(206, 40, 26, P_SUN);
+				tCircle(206, 40, 20, P_PALE);
+				tCircle(206, 40, 15, P_PALE);
+				cloudShape(20, 150, 2, P_WHITE);
+				cloudShape(150, 170, 2, P_WHITE);
+				for (int i = 0; i < 6; i++)
+					tCircle(-20 + i * 60, 200, 34, P_GREEN);
 			} else {
-				tGrad(0, 192, P_NAVY, P_NBLUE);
-				for (int i = 0; i < 40; i++) {
+				tGrad(0, 192, P_NAVY, P_DEEP);
+				for (int i = 0; i < 50; i++) {
 					int x = (i * 97 + 13) % 256;
-					int y = (i * 53 + 7) % 130;
-					tPixel(x, y, P_WHITE);
+					int y = (i * 53 + 7) % 140;
+					u8 c = (i % 5 == 0) ? P_WHITE : ((i % 3 == 0) ? P_LGRAY : P_MGRAY);
+					tPixel(x, y, c);
+					if (i % 7 == 0) { tPixel(x + 1, y, c); tPixel(x, y + 1, c); }
 				}
+				tCircle(56, 42, 15, P_WHITE);
+				tCircle(64, 37, 13, P_NAVY);
+				tCircle(200, 160, 30, P_NBLUE);
 			}
 			break;
 		case C_PARTLY:
 			tGrad(0, 192, P_SKY, P_LBLUE);
-			tCircle(40, 40, 12, P_SUN);
-			tCircle(70, 150, 22, P_CLOUD);
-			tCircle(110, 160, 26, P_CLOUD);
-			tRect(50, 160, 90, 26, P_CLOUD);
+			tCircle(200, 36, 18, P_SUN);
+			tCircle(200, 36, 13, P_PALE);
+			cloudShape(150, 60, 2, P_WHITE);
+			cloudShape(20, 110, 3, P_CGRAY);
+			cloudShape(40, 120, 3, P_WHITE);
+			cloudShape(150, 160, 2, P_WHITE);
+			for (int i = 0; i < 6; i++)
+				tCircle(-20 + i * 60, 202, 34, P_GREEN);
 			break;
 		case C_CLOUDY:
 			tGrad(0, 192, P_STEEL, P_MGRAY);
-			tCircle(60, 60, 24, P_CGRAY);
-			tCircle(200, 110, 30, P_CGRAY);
+			cloudShape(10, 30, 3, P_CGRAY);
+			cloudShape(140, 60, 3, P_CGRAY);
+			cloudShape(30, 120, 3, P_WHITE);
+			cloudShape(150, 150, 2, P_WHITE);
 			break;
 		case C_OVERCAST:
 			tGrad(0, 192, P_MGRAY, P_DGRAY);
-			tCircle(128, 40, 40, P_CGRAY);
+			cloudShape(20, 20, 3, P_CGRAY);
+			cloudShape(130, 40, 4, P_MGRAY);
+			cloudShape(60, 90, 3, P_CGRAY);
+			cloudShape(150, 140, 3, P_STEEL);
 			break;
 		case C_FOG:
 			tGrad(0, 192, P_LGRAY, P_MGRAY);
-			for (int i = 0; i < 5; i++)
-				tRect(0, 40 + i * 30, 256, 8, P_LGRAY);
+			for (int i = 0; i < 6; i++)
+				tRect(0, 30 + i * 28 + (i % 2) * 8, 256, 7, P_PALE);
+			cloudShape(40, 130, 3, P_STEEL);
 			break;
 		case C_DRIZZLE:
 		case C_RAIN:
 		case C_SHOWERS:
 		case C_FREEZE:
 			tGrad(0, 192, P_SLATE, P_DEEP);
-			for (int i = 0; i < 26; i++) {
+			cloudShape(20, 10, 3, P_STEEL);
+			cloudShape(130, 24, 3, P_DGRAY);
+			for (int i = 0; i < 34; i++) {
 				int x = (i * 73 + 21) % 256;
-				int y = (i * 111 + 3) % 180;
-				tRect(x, y, 2, 10, P_LBLUE);
+				int y = (i * 111 + 40) % 150;
+				for (int k = 0; k < 3; k++)
+					tRect(x + k * 2, y + k * 4, 2, 4, P_LBLUE);
+			}
+			if (cond == C_FREEZE) {
+				for (int i = 0; i < 10; i++)
+					tRect((i * 83 + 11) % 256, (i * 47 + 60) % 140, 4, 4, P_WHITE);
 			}
 			break;
 		case C_SNOW:
 			tGrad(0, 192, P_MGRAY, P_LGRAY);
-			for (int i = 0; i < 30; i++) {
+			cloudShape(30, 16, 3, P_STEEL);
+			cloudShape(140, 30, 3, P_CGRAY);
+			for (int i = 0; i < 40; i++) {
 				int x = (i * 89 + 17) % 256;
-				int y = (i * 47 + 29) % 184;
-				tRect(x, y, 3, 3, P_WHITE);
+				int y = (i * 47 + 50) % 150;
+				tRect(x, y, 2, 2, P_WHITE);
+				if (i % 4 == 0) { tPixel(x + 1, y - 1, P_WHITE); tPixel(x - 1, y + 1, P_WHITE); }
 			}
+			for (int i = 0; i < 7; i++)
+				tCircle(-10 + i * 42, 196, 26, P_WHITE);
 			break;
 		case C_STORM:
 			tGrad(0, 192, P_PURPLE, P_DEEP);
-			for (int i = 0; i < 18; i++) {
+			cloudShape(20, 8, 3, P_DGRAY);
+			cloudShape(120, 20, 4, P_DGRAY);
+			for (int i = 0; i < 20; i++) {
 				int x = (i * 83 + 5) % 256;
-				int y = (i * 127 + 11) % 170;
-				tRect(x, y, 2, 12, P_LPURPLE);
+				int y = (i * 127 + 60) % 130;
+				for (int k = 0; k < 3; k++)
+					tRect(x + k * 2, y + k * 4, 2, 4, P_LPURPLE);
 			}
+			for (int k = 0; k < 4; k++)
+				tRect(70 + k * 8, 70 + k * 22, 16, 20, P_SUN);
+			for (int k = 0; k < 3; k++)
+				tRect(38 - k * 8, 158 - k * 20, 16, 18, P_SUN);
 			break;
 		case C_HAIL:
 			tGrad(0, 192, P_SLATE, P_MGRAY);
-			for (int i = 0; i < 20; i++) {
-				int x = (i * 67 + 31) % 256;
-				int y = (i * 91 + 3) % 180;
-				tCircle(x, y, 2, P_WHITE);
-			}
+			cloudShape(30, 14, 3, P_STEEL);
+			cloudShape(140, 26, 3, P_MGRAY);
+			for (int i = 0; i < 24; i++)
+				tCircle((i * 67 + 31) % 256, (i * 91 + 60) % 150, 2, P_WHITE);
 			break;
 		default:
 			tGrad(0, 192, P_SKY, P_LBLUE);
@@ -139,8 +185,9 @@ static void drawWallpaper(int cond, int isDay) {
 
 static void topStatusScreen(void) {
 	drawWallpaper(C_CLEAR, 1);
-	tTextC(50, tr(L_APPNAME), P_WHITE, 3);
-	tTextC(110, statusLine[0] ? statusLine : tr(L_LOADING), P_WHITE, 1);
+	tTextC(56, tr(L_APPNAME), P_WHITE, 3);
+	if (statusLine[0]) tTextC(110, statusLine, P_LGRAY, 1);
+	else tTextC(110, tr(L_LOADING), P_LGRAY, 1);
 }
 
 static void renderTop(void) {
@@ -158,52 +205,56 @@ static void renderTop(void) {
 	drawWallpaper(cond, isDay);
 
 	const City* c = &g_cfg.cities[g_cfg.active];
-	tTextC(8, c->name, P_WHITE, 2);
+	{
+		char nm[52];
+		snprintf(nm, sizeof(nm), "%.20s", c->name);
+		int w = tTextW(nm, 2);
+		tText((256 - w) / 2 + 1, 9, nm, P_BLACK, 2);
+		tText((256 - w) / 2, 8, nm, P_WHITE, 2);
+	}
 
-	u8 shadow = P_DGRAY;
-	drawWeatherIcon(cond, isDay, 18, 34, 3, P_DEEP);
+	drawWeatherIcon(cond, isDay, 14, 30, 3, isDay ? P_SKY : P_DEEP);
 
 	char buf[64];
-	if (g_cfg.unitF) {
-		int t = (int)lroundf(dispTemp(g_wx.tempC));
-		snprintf(buf, sizeof(buf), "%d", t);
-	} else {
-		snprintf(buf, sizeof(buf), "%d", (int)lroundf(g_wx.tempC));
-	}
+	snprintf(buf, sizeof(buf), "%d", (int)lroundf(dispTemp(g_wx.tempC)));
 	int tx = 108;
-	tText(tx + 2, 42 + 2, buf, shadow, 4);
-	tText(tx, 42, buf, P_WHITE, 4);
-	int w = tTextW(buf, 4);
-	tText(tx + w + 4, 66, g_cfg.unitF ? "\xF8" "F" : "\xF8" "C", P_WHITE, 2);
+	int tw = tTextW(buf, 4);
+	tText(tx + 2, 40 + 2, buf, P_BLACK, 4);
+	tText(tx, 40, buf, P_WHITE, 4);
+	tText(tx + tw + 6, 64, g_cfg.unitF ? "\xF8" "F" : "\xF8" "C", P_WHITE, 2);
 
-	snprintf(buf, sizeof(buf), "%s", trCond(cond));
-	tTextC(96, buf, P_WHITE, 1);
+	{
+		char cd[40];
+		snprintf(cd, sizeof(cd), "%s", trCond(cond));
+		int w = tTextW(cd, 1);
+		tText((256 - w) / 2 + 1, 97, cd, P_BLACK, 1);
+		tText((256 - w) / 2, 96, cd, P_WHITE, 1);
+	}
 
-	// info panel
-	tRect(0, 116, 256, 76, P_DEEP);
-	tRect(0, 116, 256, 2, P_NBLUE);
-	tRect(0, 190, 256, 2, P_NBLUE);
+	// info card
+	tRoundRect(4, 112, 248, 76, 6, P_PANEL, P_BTNB);
+	tRect(6, 113, 244, 1, P_BTNH);
 
-	int x0 = 8, x1 = 136;
-	int y = 124;
-	tText(x0, y, tr(L_FEELS), P_MGRAY, 1);
+	int x0 = 14, x1 = 132;
+	int y = 122;
+	tText(x0, y, tr(L_FEELS), P_LGRAY, 1);
 	snprintf(buf, sizeof(buf), "%d\xF8", (int)lroundf(dispTemp(g_wx.feelsC)));
-	tText(x0 + 76, y, buf, P_WHITE, 1);
+	tText(x0 + 64, y, buf, P_WHITE, 1);
 
-	tText(x0, y + 14, tr(L_HUM), P_MGRAY, 1);
+	tText(x0, y + 15, tr(L_HUM), P_LGRAY, 1);
 	snprintf(buf, sizeof(buf), "%d%%", g_wx.humidity);
-	tText(x0 + 76, y + 14, buf, P_WHITE, 1);
+	tText(x0 + 64, y + 15, buf, P_WHITE, 1);
 
-	tText(x0, y + 28, tr(L_WIND), P_MGRAY, 1);
+	tText(x0, y + 30, tr(L_WIND), P_LGRAY, 1);
 	snprintf(buf, sizeof(buf), "%d km/h", (int)lroundf(g_wx.windKmh));
-	tText(x0 + 76, y + 28, buf, P_WHITE, 1);
+	tText(x0 + 64, y + 30, buf, P_WHITE, 1);
 
-	tText(x1, y, tr(L_SUNRISE), P_MGRAY, 1);
-	tText(x1 + 88, y, g_wx.sunrise[0] ? g_wx.sunrise : "--:--", P_WHITE, 1);
-	tText(x1, y + 14, tr(L_SUNSET), P_MGRAY, 1);
-	tText(x1 + 88, y + 14, g_wx.sunset[0] ? g_wx.sunset : "--:--", P_WHITE, 1);
-	tText(x1, y + 28, tr(L_UPDATED), P_MGRAY, 1);
-	tText(x1 + 88, y + 28, g_wx.curTime, P_WHITE, 1);
+	tText(x1, y, tr(L_SUNRISE), P_LGRAY, 1);
+	tText(x1 + 68, y, g_wx.sunrise[0] ? g_wx.sunrise : "--:--", P_WHITE, 1);
+	tText(x1, y + 15, tr(L_SUNSET), P_LGRAY, 1);
+	tText(x1 + 68, y + 15, g_wx.sunset[0] ? g_wx.sunset : "--:--", P_WHITE, 1);
+	tText(x1, y + 30, tr(L_UPDATED), P_LGRAY, 1);
+	tText(x1 + 68, y + 30, g_wx.curTime, P_WHITE, 1);
 }
 
 // ============================================================
@@ -215,6 +266,7 @@ static void fetchWeather(void) {
 	if (g_cfg.nCities == 0) return;
 	snprintf(statusLine, sizeof(statusLine), "%s", tr(L_LOADING));
 	renderTop();
+	needRedraw = true;
 	swiWaitForVBlank();
 	swiWaitForVBlank();
 	int err = L_ERRNET;
@@ -241,7 +293,6 @@ static char geoBuf[24 * 1024];
 
 static int geocode(const char* query, GeoResult* out, int max) {
 	char enc[128];
-	// simple URL encode
 	int i = 0;
 	for (const char* p = query; *p && i < (int)sizeof(enc) - 4; p++) {
 		unsigned char ch = *p;
@@ -290,52 +341,61 @@ static int geocode(const char* query, GeoResult* out, int max) {
 // ============================================================
 // views: bottom screen
 // ============================================================
-static int bMainPrev, bMainNext, bMainPlus, bMainWifi, bMainSet, bMainRef, bMainCity;
+static int bMainPrev, bMainNext, bMainPlus, bMainWifi, bMainSet, bMainRef;
 
 static void drawMain(void) {
-	conClear();
-	bMainPrev = conButton(0, 0, 3, "<");
-	bMainPlus = conButton(26, 0, 6, "+");
-	bMainNext = conButton(22, 0, 3, ">");
+	bGrad(0, 192, P_PANEL, P_BLACK);
+	bMainPrev = bButton(4, 4, 30, 26, "<", false);
+	bMainNext = bButton(188, 4, 30, 26, ">", false);
+	bMainPlus = bButton(222, 4, 30, 26, "+", true);
+
 	if (g_cfg.nCities > 0) {
-		char nm[48];
-		snprintf(nm, sizeof(nm), "%.16s", g_cfg.cities[g_cfg.active].name);
-		int w = strlen(nm);
-		conText((32 - w) / 2, 1, nm);
+		char nm[44];
+		snprintf(nm, sizeof(nm), "%.14s", g_cfg.cities[g_cfg.active].name);
+		int w = bTextW(nm, 1);
+		bText((256 - w) / 2, 13, nm, P_WHITE, 1);
 	}
 
 	if (!wxValid) {
-		conText(0, 10, statusLine[0] ? statusLine : tr(L_LOADING));
+		bTextC(100, statusLine[0] ? statusLine : tr(L_LOADING), P_LGRAY, 1);
 	} else {
-		// next hours strip
-		conText(0, 4, "\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4");
-		char line[64];
-		int pos = 0;
+		// next hours cards
 		for (int i = 0; i < 4 && i < g_wx.nHours; i++) {
-			pos += snprintf(line + pos, sizeof(line) - pos, "%s %c %2d\xF8  ",
-				g_wx.hourTime[i], condGlyph(g_wx.hourCond[i], 1),
-				(int)lroundf(dispTemp(g_wx.hourTemp[i])));
+			int cx = 2 + i * 62;
+			bRoundRect(cx, 36, 60, 44, 5, P_BTN, P_BTNB);
+			char tmp[16];
+			snprintf(tmp, sizeof(tmp), "%s", g_wx.hourTime[i]);
+			int w = bTextW(tmp, 1);
+			bText(cx + (60 - w) / 2, 40, tmp, P_LGRAY, 1);
+			char gl[2] = { condGlyph(g_wx.hourCond[i], 1), 0 };
+			w = bTextW(gl, 1);
+			bText(cx + (60 - w) / 2, 52, gl, P_CYAN, 1);
+			snprintf(tmp, sizeof(tmp), "%d\xF8", (int)lroundf(dispTemp(g_wx.hourTemp[i])));
+			w = bTextW(tmp, 1);
+			bText(cx + (60 - w) / 2, 66, tmp, P_WHITE, 1);
 		}
-		conText(0, 5, line);
 
-		// forecast
-		conText(0, 7, tr(L_FORECAST));
+		// 6-day forecast
 		for (int i = 0; i < g_wx.nDays && i < 6; i++) {
+			int ry = 88 + i * 13;
+			char line[64];
 			char dt[8];
 			snprintf(dt, sizeof(dt), "%.2s/%.2s", g_wx.dayDate[i], g_wx.dayDate[i] + 3);
-			snprintf(line, sizeof(line), "%s  %s   %c  %3d\xF8 /%3d\xF8",
-				trDay(g_wx.dayDow[i]), dt, condGlyph(g_wx.dayCond[i], 1),
-				(int)lroundf(dispTemp(g_wx.dayMax[i])),
-				(int)lroundf(dispTemp(g_wx.dayMin[i])));
-			conText(0, 9 + i, line);
+			snprintf(line, sizeof(line), "%s", trDay(g_wx.dayDow[i]));
+			bText(8, ry, line, (i == 0) ? P_AMBER : P_LGRAY, 1);
+			bText(40, ry, dt, P_LGRAY, 1);
+			char gl[2] = { condGlyph(g_wx.dayCond[i], 1), 0 };
+			bText(84, ry, gl, P_CYAN, 1);
+			snprintf(line, sizeof(line), "%3d\xF8", (int)lroundf(dispTemp(g_wx.dayMax[i])));
+			bText(120, ry, line, P_WHITE, 1);
+			snprintf(line, sizeof(line), "%3d\xF8", (int)lroundf(dispTemp(g_wx.dayMin[i])));
+			bText(184, ry, line, P_MGRAY, 1);
 		}
 	}
 
-	bMainWifi = conButton(0, 20, 15, tr(L_WIFI));
-	bMainSet = conButton(16, 20, 15, tr(L_SETTINGS));
-	bMainRef = conButton(0, 16, 15, tr(L_REFRESH));
-	bMainCity = conButton(16, 16, 15, tr(L_ADDCITY));
-		if (statusLine[0]) conText(0, 23, statusLine);
+	bMainRef = bButton(4, 168, 78, 20, tr(L_REFRESH), false);
+	bMainWifi = bButton(88, 168, 78, 20, tr(L_WIFI), false);
+	bMainSet = bButton(172, 168, 80, 20, tr(L_SETTINGS), false);
 }
 
 static int nGeo = 0;
@@ -343,32 +403,43 @@ static GeoResult geo[8];
 static int bAddCancel;
 
 static void drawAdd(void) {
-	conClear();
-	conText(0, 0, tr(L_ADDCITY));
-	conText(0, 1, tr(L_SETUP_HINT));
-	bAddCancel = conButton(0, 21, 10, tr(L_CANCEL));
+	bGrad(0, 192, P_PANEL, P_BLACK);
+	bTextC(2, tr(L_ADDCITY), P_WHITE, 1);
+	bRoundRect(8, 14, 240, 24, 6, P_BTN, P_BTNB);
+	bText(16, 22, tr(L_SETUP_HINT), P_LGRAY, 1);
+	bAddCancel = bButton(78, 166, 100, 22, tr(L_CANCEL), false);
 	if (nGeo > 0) {
-		conText(0, 3, tr(L_RESULTS));
+		bText(8, 44, tr(L_RESULTS), P_LGRAY, 1);
 		for (int i = 0; i < nGeo; i++) {
-			char line[64];
-			snprintf(line, sizeof(line), ">%.30s", geo[i].name);
-			conText(0, 5 + i * 2, line);
-			if (geo[i].region[0]) conText(4, 6 + i * 2, geo[i].region);
+			int ry = 56 + i * 17;
+			bRoundRect(6, ry, 244, 16, 4, P_BTN, P_BTNB);
+			char line[80];
+			snprintf(line, sizeof(line), "%.20s", geo[i].name);
+			bText(14, ry + 4, line, P_WHITE, 1);
+			if (geo[i].region[0]) {
+				snprintf(line, sizeof(line), "%.24s", geo[i].region);
+				bText(140, ry + 4, line, P_MGRAY, 1);
+			}
 		}
+	} else if (statusLine[0]) {
+		bTextC(60, statusLine, P_LGRAY, 1);
 	}
 }
 
 static int bManageBack;
 static void drawManage(void) {
-	conClear();
-	conText(0, 0, tr(L_RMCITY));
-	bManageBack = conButton(0, 21, 10, tr(L_BACK));
+	bGrad(0, 192, P_PANEL, P_BLACK);
+	bTextC(2, tr(L_RMCITY), P_WHITE, 1);
 	for (int i = 0; i < g_cfg.nCities; i++) {
+		int ry = 20 + i * 20;
+		bRoundRect(6, ry, 200, 18, 4, P_BTN, P_BTNB);
 		char line[48];
-		snprintf(line, sizeof(line), "%s%.24s", i == g_cfg.active ? "*" : " ", g_cfg.cities[i].name);
-		conText(0, 3 + i * 2, line);
-		conText(28, 3 + i * 2, "x");
+		snprintf(line, sizeof(line), "%s %.18s", i == g_cfg.active ? "*" : " ", g_cfg.cities[i].name);
+		bText(14, ry + 5, line, (i == g_cfg.active) ? P_AMBER : P_WHITE, 1);
+		bRoundRect(212, ry, 36, 18, 4, P_DGRAY, P_RED);
+		bText(212 + 14, ry + 5, "x", P_WHITE, 1);
 	}
+	bManageBack = bButton(78, 164, 100, 24, tr(L_BACK), false);
 }
 
 static int bWifiBack, bWifiRescan;
@@ -380,86 +451,89 @@ static bool wifiBusy = false;
 static void wifiProgress(int status, const char* ip) {
 	snprintf(conLine1, sizeof(conLine1), "%s", assocStatusStr(status));
 	snprintf(conLine2, sizeof(conLine2), "%s", ip ? ip : "");
-	conText(0, 17, "                                        ");
-	conText(0, 17, conLine1);
-	conText(0, 18, conLine2);
+	bRect(4, 148, 248, 40, P_PANEL);
+	bText(10, 152, conLine1, P_WHITE, 1);
+	if (conLine2[0]) bText(10, 164, conLine2, P_LGRAY, 1);
 }
 
 static void drawWifi(void) {
-	conClear();
-	bWifiBack = conButton(0, 0, 8, tr(L_BACK));
-	bWifiRescan = conButton(23, 0, 9, tr(L_RESCAN));
+	bGrad(0, 192, P_PANEL, P_BLACK);
+	bWifiBack = bButton(4, 4, 44, 24, tr(L_BACK), false);
+	bTextC(10, tr(L_WIFI), P_WHITE, 1);
+	bWifiRescan = bButton(196, 4, 56, 24, tr(L_RESCAN), false);
 
 	if (wifiIsConnected()) {
 		char buf[64];
-		snprintf(buf, sizeof(buf), tr(L_CONNECTED));
-		conText(0, 4, buf);
-		snprintf(buf, sizeof(buf), tr(L_IP), wifiIpStr());
-		conText(0, 5, buf);
+		snprintf(buf, sizeof(buf), "%s  (%s)", tr(L_CONNECTED), wifiIpStr());
+		bText(8, 34, buf, P_LIME, 1);
 	} else {
-		conText(0, 4, tr(L_NOTCONN));
+		bText(8, 34, tr(L_NOTCONN), P_LGRAY, 1);
 	}
 
 	if (nAps < 0) {
-		conText(0, 7, tr(L_ERRNET));
+		bText(8, 60, tr(L_ERRNET), P_RED, 1);
 	} else if (nAps == 0) {
-		conText(0, 7, tr(L_WIFI_NONE));
+		bText(8, 60, tr(L_WIFI_NONE), P_LGRAY, 1);
 	} else {
-		conText(0, 7, tr(L_WIFI_PICK));
-		for (int i = 0; i < nAps && i < 8; i++) {
-			char ssid[26];
+		for (int i = 0; i < nAps && i < 7; i++) {
+			int ry = 50 + i * 17;
+			bRoundRect(4, ry, 248, 16, 4, P_BTN, P_BTNB);
+			bWifiBars(10, ry + 2, (int)wlanCalcSignalStrength(apList[i].rssi), P_WHITE);
+			char ssid[28];
 			if (apList[i].ssid_len)
-				snprintf(ssid, sizeof(ssid), "%.24s", apList[i].ssid);
+				snprintf(ssid, sizeof(ssid), "%.19s", apList[i].ssid);
 			else
 				snprintf(ssid, sizeof(ssid), "%s", tr(L_HIDDEN));
+			bText(34, ry + 4, ssid, P_WHITE, 1);
 			unsigned mask = apList[i].auth_mask;
-			int at = mask ? (31 - __builtin_clz(mask)) : 0;
-			char line[64];
-			snprintf(line, sizeof(line), "%c %.19s %s", 0xC6 + wlanCalcSignalStrength(apList[i].rssi),
-				ssid, (mask & ~1) ? "\xCA" : " ");
-			conText(0, 9 + i, line);
-			(void)at;
+			if (!wifiTwlMode() && (mask & ~0xFu)) {
+				bText(226, ry + 4, "DSi", P_AMBER, 1);
+			} else if (mask & ~1u) {
+				bText(230, ry + 4, "\xCA", P_LGRAY, 1);
+			}
 		}
 	}
-	conText(0, 18, conLine1);
-	conText(0, 19, conLine2);
-	const char* hint = tr(L_HINT);
-	char hint1[64], hint2[64];
-	const char* nl = strchr(hint, '\n');
-	if (nl) {
-		snprintf(hint1, (size_t)(nl - hint) + 1, "%s", hint);
-		snprintf(hint2, sizeof(hint2), "%s", nl + 1);
-		hint1[32] = 0;
-		hint2[32] = 0;
-		conText(0, 21, hint1);
-		conText(0, 22, hint2);
+
+	if (conLine1[0]) {
+		bRoundRect(4, 172, 248, 18, 4, P_PANEL, P_BTNB);
+		bText(10, 175, conLine1, P_WHITE, 1);
+		if (conLine2[0]) bText(130, 175, conLine2, P_LGRAY, 1);
 	}
 }
 
 static int bSetBack;
 static void drawSettings(void) {
-	conClear();
-	bSetBack = conButton(0, 21, 10, tr(L_BACK));
-	conText(0, 0, tr(L_SETTINGS));
+	bGrad(0, 192, P_PANEL, P_BLACK);
+	bTextC(2, tr(L_SETTINGS), P_WHITE, 1);
 
 	static const char* const langNames[LANG_COUNT] = {
 		"English", "Francais", "Deutsch", "Italiano", "Espanol"
 	};
-	char row[48];
-	snprintf(row, sizeof(row), "%s <", tr(L_LANGUAGE));
-	conText(0, 3, row);
-	conText(20, 3, langNames[g_cfg.lang]);
-	conText(30, 3, ">");
+	struct { const char* label; const char* value; } rows[3] = {
+		{ tr(L_LANGUAGE), langNames[g_cfg.lang] },
+		{ tr(L_UNIT), unitName(g_cfg.unitF) },
+		{ tr(L_SERVER), srvName(g_cfg.server) },
+	};
+	for (int i = 0; i < 3; i++) {
+		int ry = 18 + i * 40;
+		bRoundRect(6, ry, 244, 34, 6, P_BTN, P_BTNB);
+		bText(16, ry + 13, rows[i].label, P_LGRAY, 1);
+		int vw = bTextW(rows[i].value, 1);
+		bText(160 - vw / 2, ry + 13, rows[i].value, P_WHITE, 1);
+		bText(120, ry + 13, "<", P_CYAN, 1);
+		bText(212, ry + 13, ">", P_CYAN, 1);
+	}
 
-	snprintf(row, sizeof(row), "%s <", tr(L_UNIT));
-	conText(0, 6, row);
-	conText(20, 6, unitName(g_cfg.unitF));
-	conText(30, 6, ">");
+	const char* hint = tr(L_HINT);
+	const char* nl = strchr(hint, '\n');
+	if (nl) {
+		char h1[64];
+		snprintf(h1, (size_t)(nl - hint) + 1, "%s", hint);
+		bTextC(148, h1, P_MGRAY, 1);
+		bTextC(158, nl + 1, P_MGRAY, 1);
+	}
 
-	snprintf(row, sizeof(row), "%s <", tr(L_SERVER));
-	conText(0, 9, row);
-	conText(20, 9, srvName(g_cfg.server));
-	conText(30, 9, ">");
+	bSetBack = bButton(78, 166, 100, 22, tr(L_BACK), false);
 }
 
 // ============================================================
@@ -468,27 +542,27 @@ static void drawSettings(void) {
 static void slotsProgress(int slot, int status, const char* ip) {
 	char buf[96];
 	snprintf(buf, sizeof(buf), tr(L_ST_SLOT), slot);
-	conText(0, 6, "                                    ");
-	conText(0, 6, buf);
-	conText(0, 8, "                                    ");
-	conText(0, 8, assocStatusStr(status));
-	if (ip) conText(0, 10, ip);
+	bRect(0, 60, 256, 40, P_PANEL);
+	bTextC(62, buf, P_WHITE, 1);
+	bTextC(76, assocStatusStr(status), P_LGRAY, 1);
+	if (ip) bTextC(90, ip, P_LIME, 1);
 }
 
 static bool connectSlotsScreen(void) {
-	conClear();
-	conText(0, 0, tr(L_CONNECTING));
-	conText(0, 3, tr(L_ST_INIT));
+	bClear();
+	bGrad(0, 192, P_PANEL, P_BLACK);
+	bTextC(20, tr(L_CONNECTING), P_WHITE, 2);
+	bTextC(50, tr(L_ST_INIT), P_LGRAY, 1);
 	swiWaitForVBlank();
 
 	if (!wifiInitRadio()) {
-		conText(0, 6, tr(L_ST_OFF));
+		bTextC(70, tr(L_ST_OFF), P_RED, 1);
 		return false;
 	}
 
-	int ok = wifiAutoConnectSlots(60 * 20, 1, slotsProgress);
+	int ok = wifiAutoConnectSlots(60 * 45, 2, slotsProgress);
 	if (ok) {
-		conText(0, 12, tr(L_ST_OK));
+		bTextC(70, tr(L_ST_OK), P_LIME, 1);
 		return true;
 	}
 	return false;
@@ -506,17 +580,32 @@ static void saveWifi(const WlanBssDesc* ap, int authType, const char* key) {
 }
 
 static void doScan(void) {
-	conClear();
-	conText(0, 3, tr(L_WIFI_SCAN));
+	conLine1[0] = 0;
+	conLine2[0] = 0;
+	bClear();
+	bGrad(0, 192, P_PANEL, P_BLACK);
+	bTextC(80, tr(L_WIFI_SCAN), P_LGRAY, 1);
 	swiWaitForVBlank();
 	nAps = wifiScan(apList, 16, 60 * 8);
 	apTapped = -1;
+	needRedraw = true;
+}
+
+static void connectFailMsg(int rc) {
+	if (rc == WC_BADKEY) snprintf(conLine1, sizeof(conLine1), "%s", tr(L_ST_BADKEY));
+	else if (rc == WC_WPA_TWL) snprintf(conLine1, sizeof(conLine1), "%s", tr(L_ST_WPA));
+	else snprintf(conLine1, sizeof(conLine1), "%s", tr(L_ST_FAIL));
 }
 
 static void interactiveConnect(WlanBssDesc* ap, const char* presetKey, int presetType, bool askKey) {
 	unsigned mask = ap->auth_mask;
-	int authType = mask ? (31 - __builtin_clz(mask)) : WlanBssAuthType_Open;
-	if (presetKey && presetKey[0] && presetType >= 0) authType = presetType;
+	if (!wifiTwlMode() && !(mask & 0x0F)) {
+		snprintf(conLine1, sizeof(conLine1), "%s", tr(L_ST_WPA));
+		conLine2[0] = 0;
+		drawWifi();
+		return;
+	}
+	int authType = (presetKey && presetKey[0] && presetType >= 0) ? presetType : wifiPickAuth(mask);
 	char key[WIFI_KEY_MAX + 1] = "";
 
 	if (authType != WlanBssAuthType_Open) {
@@ -533,24 +622,26 @@ static void interactiveConnect(WlanBssDesc* ap, const char* presetKey, int prese
 	}
 
 	wifiBusy = true;
-	conText(0, 15, tr(L_ST_CONN));
+	conLine1[0] = 0;
+	conLine2[0] = 0;
 	char ssid[40];
 	if (ap->ssid_len) snprintf(ssid, sizeof(ssid), "%.28s", ap->ssid);
 	else snprintf(ssid, sizeof(ssid), "%s", tr(L_HIDDEN));
-	conText(0, 16, ssid);
-	conText(0, 17, "                    ");
-	conText(0, 18, "                    ");
+	bRoundRect(4, 148, 248, 40, 6, P_PANEL, P_BTNB);
+	bText(10, 152, tr(L_ST_CONN), P_LGRAY, 1);
+	bText(10, 164, ssid, P_WHITE, 1);
 
-	bool ok = wifiConnectAP(ap, authType, key, strlen(key), wifiProgress);
-	if (ok) {
+	int rc = wifiConnectAP(ap, authType, key, wifiProgress);
+	if (rc == WC_OK) {
 		saveWifi(ap, authType, key);
 		snprintf(conLine1, sizeof(conLine1), "%s", tr(L_ST_OK));
 		snprintf(conLine2, sizeof(conLine2), "%s", wifiIpStr());
 	} else {
-		snprintf(conLine1, sizeof(conLine1), "%s", tr(L_ST_FAIL));
+		connectFailMsg(rc);
 		conLine2[0] = 0;
 	}
 	wifiBusy = false;
+	needRedraw = true;
 }
 
 static bool tryStoredWifi(void) {
@@ -558,12 +649,14 @@ static bool tryStoredWifi(void) {
 	for (int i = 0; i < nAps; i++) {
 		if (apList[i].ssid_len == (unsigned)strlen(g_cfg.wifiSsid) &&
 			memcmp(apList[i].ssid, g_cfg.wifiSsid, apList[i].ssid_len) == 0) {
-			conText(0, 12, tr(L_ST_CONN));
-			conText(0, 13, g_cfg.wifiSsid);
-			bool ok = wifiConnectAP(&apList[i], g_cfg.wifiType, g_cfg.wifiKey,
-				strlen(g_cfg.wifiKey), wifiProgress);
-			if (ok) {
-				conText(0, 15, tr(L_ST_OK));
+			char ssid[40];
+			snprintf(ssid, sizeof(ssid), "%.28s", g_cfg.wifiSsid);
+			bRoundRect(4, 148, 248, 40, 6, P_PANEL, P_BTNB);
+			bText(10, 152, tr(L_ST_CONN), P_LGRAY, 1);
+			bText(10, 164, ssid, P_WHITE, 1);
+			int rc = wifiConnectAP(&apList[i], g_cfg.wifiType, g_cfg.wifiKey, wifiProgress);
+			if (rc == WC_OK) {
+				bText(10, 176, tr(L_ST_OK), P_LIME, 1);
 				return true;
 			}
 		}
@@ -574,15 +667,11 @@ static bool tryStoredWifi(void) {
 // ============================================================
 // main loop handling
 // ============================================================
-static void cityFetchOrStatus(void) {
-	fetchWeather();
-}
-
 static void nextCity(int dir) {
 	if (g_cfg.nCities == 0) return;
 	g_cfg.active = (g_cfg.active + dir + g_cfg.nCities) % g_cfg.nCities;
 	cfgSave();
-	cityFetchOrStatus();
+	fetchWeather();
 }
 
 int main(void) {
@@ -593,11 +682,7 @@ int main(void) {
 	bool connected = connectSlotsScreen();
 
 	if (!connected) {
-		conClear();
-		conText(0, 3, tr(L_WIFI_SCAN));
-		swiWaitForVBlank();
-		nAps = wifiScan(apList, 16, 60 * 8);
-		apTapped = -1;
+		doScan();
 		connected = tryStoredWifi();
 	}
 
@@ -612,43 +697,36 @@ int main(void) {
 		view = V_WIFI;
 		doScan();
 	}
+	needRedraw = true;
 
 	while (pmMainLoop()) {
 		uiFrameStart();
+
+		if (needRedraw && !wifiBusy) {
+			switch (view) {
+				case V_MAIN: drawMain(); break;
+				case V_ADD:
+				case V_SETUP: drawAdd(); break;
+				case V_MANAGE: drawManage(); break;
+				case V_WIFI: drawWifi(); break;
+				case V_SETTINGS: drawSettings(); break;
+				default: break;
+			}
+			needRedraw = false;
+		}
+
 		scanKeys();
 		touchPosition tp;
 		touchRead(&tp);
 		uiPollTouch(tp);
 		u32 pressed = keysDown();
 
-		switch (view) {
-			case V_MAIN:
-				drawMain();
-				break;
-			case V_ADD:
-				drawAdd();
-				break;
-			case V_MANAGE:
-				drawManage();
-				break;
-			case V_WIFI:
-				if (!wifiBusy) drawWifi();
-				break;
-			case V_SETTINGS:
-				drawSettings();
-				break;
-			case V_SETUP:
-				drawAdd();
-				break;
-			default:
-				break;
-		}
-
 		swiWaitForVBlank();
 
 		if (pressed & KEY_B && (view == V_WIFI || view == V_SETTINGS || view == V_MANAGE || view == V_ADD)) {
 			view = (g_cfg.nCities == 0) ? V_SETUP : V_MAIN;
 			if (view == V_SETUP) doScan();
+			needRedraw = true;
 			continue;
 		}
 
@@ -664,9 +742,11 @@ int main(void) {
 				else if (pressed & KEY_RIGHT) nextCity(1);
 				if (btn == bMainPrev) nextCity(-1);
 				else if (btn == bMainNext) nextCity(1);
-				else if (btn == bMainPlus || btn == bMainCity) {
+				else if (btn == bMainPlus) {
 					nGeo = 0;
+					statusLine[0] = 0;
 					view = V_ADD;
+					needRedraw = true;
 				} else if (btn == bMainWifi) {
 					prevView = V_MAIN;
 					conLine1[0] = 0;
@@ -675,8 +755,13 @@ int main(void) {
 					view = V_WIFI;
 				} else if (btn == bMainSet) {
 					view = V_SETTINGS;
+					needRedraw = true;
 				} else if (btn == bMainRef) {
 					fetchWeather();
+				} else if (g_cfg.nCities > 0 && uiTapIn(36, 4, 150, 26)) {
+					uiAckTap();
+					view = V_MANAGE;
+					needRedraw = true;
 				}
 				break;
 			}
@@ -684,51 +769,46 @@ int main(void) {
 			case V_SETUP: {
 				if (btn == bAddCancel) {
 					view = (g_cfg.nCities == 0) ? V_SETUP : V_MAIN;
+					needRedraw = true;
 					break;
 				}
-				// search button = whole top area
-				if (uiTapIn(0, 0, 32, 2)) {
+				// search field = top card
+				if (uiTapIn(8, 14, 240, 24)) {
 					uiAckTap();
 					char q[64] = "";
 					if (uiKeyboard(q, sizeof(q), tr(L_SEARCH)) == 1 && q[0]) {
-						int prevActive = g_cfg.active;
-						g_cfg.lang = g_cfg.lang; // keep
-						conClear();
-						conText(0, 1, tr(L_SEARCH));
-						conText(0, 2, q);
-						conText(0, 4, tr(L_LOADING));
+						bClear();
+						bGrad(0, 192, P_PANEL, P_BLACK);
+						bText(8, 8, tr(L_SEARCH), P_LGRAY, 1);
+						bText(8, 20, q, P_WHITE, 1);
+						bTextC(40, tr(L_LOADING), P_LGRAY, 1);
 						swiWaitForVBlank();
 						nGeo = geocode(q, geo, 6);
-						if (g_cfg.nCities == 0) {
-							if (nGeo > 0) {
-								// first result becomes default city
-								City* c = &g_cfg.cities[0];
-								snprintf(c->name, sizeof(c->name), "%.44s", geo[0].name);
-								c->lat = (float)geo[0].lat;
-								c->lon = (float)geo[0].lon;
-								g_cfg.nCities = 1;
-								g_cfg.active = 0;
-								cfgSave();
-								view = V_MAIN;
-								fetchWeather();
-							} else {
-								conText(0, 6, tr(L_WIFI_NONE));
-								for (int i = 0; i < 60; i++) swiWaitForVBlank();
-							}
-						} else if (nGeo == 0) {
-							conText(0, 6, tr(L_WIFI_NONE));
-							for (int i = 0; i < 60; i++) swiWaitForVBlank();
+						if (nGeo == 0) {
+							setStatus(tr(L_NORESULTS));
+							for (int i = 0; i < 90; i++) swiWaitForVBlank();
+							setStatus("");
+						} else if (g_cfg.nCities == 0) {
+							// first result becomes default city
+							City* c = &g_cfg.cities[0];
+							snprintf(c->name, sizeof(c->name), "%.44s", geo[0].name);
+							c->lat = (float)geo[0].lat;
+							c->lon = (float)geo[0].lon;
+							g_cfg.nCities = 1;
+							g_cfg.active = 0;
+							cfgSave();
+							view = V_MAIN;
+							fetchWeather();
 						}
-						g_cfg.active = (g_cfg.nCities > 0) ? g_cfg.active : prevActive;
+						needRedraw = true;
 					}
 					break;
 				}
 				// result tap
 				if (nGeo > 0) {
 					for (int i = 0; i < nGeo; i++) {
-						if (uiTapIn(0, 5 + i * 2, 32, 2)) {
+						if (uiTapIn(6, 56 + i * 17, 244, 16)) {
 							uiAckTap();
-							if (g_cfg.nCities == 0) g_cfg.nCities = 0;
 							if (g_cfg.nCities < MAX_CITIES) {
 								City* c = &g_cfg.cities[g_cfg.nCities++];
 								snprintf(c->name, sizeof(c->name), "%s", geo[i].name);
@@ -743,16 +823,21 @@ int main(void) {
 						}
 					}
 				}
-				if (btn == bAddCancel) view = (g_cfg.nCities == 0) ? V_SETUP : V_MAIN;
+				if (btn == bAddCancel) {
+					view = (g_cfg.nCities == 0) ? V_SETUP : V_MAIN;
+					needRedraw = true;
+				}
 				break;
 			}
 			case V_MANAGE: {
 				if (btn == bManageBack) {
 					view = V_MAIN;
+					needRedraw = true;
 					break;
 				}
 				for (int i = 0; i < g_cfg.nCities; i++) {
-					if (uiTapIn(28, 3 + i * 2, 4, 2)) {
+					int ry = 20 + i * 20;
+					if (uiTapIn(212, ry, 36, 18)) {
 						uiAckTap();
 						if (g_cfg.nCities > 1) {
 							for (int j = i; j < g_cfg.nCities - 1; j++)
@@ -764,13 +849,15 @@ int main(void) {
 						} else {
 							setStatus(tr(L_CANNOT_DEL));
 						}
+						needRedraw = true;
 						break;
 					}
-					if (uiTapIn(0, 3 + i * 2, 26, 2)) {
+					if (uiTapIn(6, ry, 200, 18)) {
 						uiAckTap();
 						g_cfg.active = i;
 						cfgSave();
 						fetchWeather();
+						needRedraw = true;
 						break;
 					}
 				}
@@ -778,7 +865,8 @@ int main(void) {
 			}
 			case V_WIFI: {
 				if (btn == bWifiBack) {
-					view = (g_cfg.nCities == 0) ? V_SETUP : (prevView == V_MAIN ? V_MAIN : V_MAIN);
+					view = (g_cfg.nCities == 0) ? V_SETUP : V_MAIN;
+					needRedraw = true;
 					break;
 				}
 				if (btn == bWifiRescan) {
@@ -786,8 +874,8 @@ int main(void) {
 					break;
 				}
 				if (!wifiBusy && nAps > 0) {
-					for (int i = 0; i < nAps && i < 8; i++) {
-						if (uiTapIn(0, 9 + i, 32, 1)) {
+					for (int i = 0; i < nAps && i < 7; i++) {
+						if (uiTapIn(4, 50 + i * 17, 248, 16)) {
 							uiAckTap();
 							interactiveConnect(&apList[i], NULL, -1, true);
 							break;
@@ -803,18 +891,21 @@ int main(void) {
 					fetchWeather();
 					break;
 				}
-				if (uiTapIn(0, 3, 32, 2)) {
+				if (uiTapIn(6, 18, 244, 34)) {
 					uiAckTap();
 					g_cfg.lang = (g_cfg.lang + 1) % LANG_COUNT;
 					cfgSave();
-				} else if (uiTapIn(0, 6, 32, 2)) {
+					needRedraw = true;
+				} else if (uiTapIn(6, 58, 244, 34)) {
 					uiAckTap();
 					g_cfg.unitF = !g_cfg.unitF;
 					cfgSave();
-				} else if (uiTapIn(0, 9, 32, 2)) {
+					fetchWeather();
+				} else if (uiTapIn(6, 98, 244, 34)) {
 					uiAckTap();
 					g_cfg.server = (g_cfg.server + 1) % SRV_COUNT;
 					cfgSave();
+					fetchWeather();
 				}
 				break;
 			}

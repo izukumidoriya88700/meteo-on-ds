@@ -66,7 +66,6 @@ int httpGet(const char* host, const char* path, char* out, int outSize);
 
 // ui
 void uiInit(void);
-void uiFrame(void);                       // call every vblank: applies queued console draw
 int  uiButtonTouch(void);                 // returns pressed button id this frame or -1
 void uiFrameStart(void);
 void uiFrameEnd(void);
@@ -78,6 +77,7 @@ void tGrad(int y0, int y1, u8 c0, u8 c1);
 void tHLine(int x0, int x1, int y, u8 color);
 void tVLine(int x, int y0, int y1, u8 color);
 void tCircle(int cx, int cy, int r, u8 color);
+void tRoundRect(int x, int y, int w, int h, int r, u8 fill, u8 border);
 void tText(int x, int y, const char* utf8, u8 color, int scale);
 int  tTextW(const char* utf8, int scale);
 void tTextC(int y, const char* utf8, u8 color, int scale);
@@ -85,15 +85,18 @@ void drawWeatherIcon(int cond, int isDay, int x, int y, int scale, u8 bgColor);
 void drawWifiBars(int x, int y, int level, u8 color);
 void tPixel(int x, int y, u8 color);
 
-// bottom console helpers
-void conClear(void);
-void conText(int x, int y, const char* utf8);
-void conTextC(int x, int y, const char* utf8, u8 color);
-int  conButton(int x, int y, int w, const char* label); // draws, returns btn id
-void conBox(int x, int y, int w, int h);
-void conHl(int x, int y, int w, bool on);  // highlight line
+// bottom screen drawing (bitmap)
+void bClear(void);
+void bRect(int x, int y, int w, int h, u8 color);
+void bGrad(int y0, int y1, u8 c0, u8 c1);
+void bRoundRect(int x, int y, int w, int h, int r, u8 fill, u8 border);
+void bText(int x, int y, const char* utf8, u8 color, int scale);
+int  bTextW(const char* utf8, int scale);
+void bTextC(int y, const char* utf8, u8 color, int scale);
+int  bButton(int x, int y, int w, int h, const char* label, bool accent); // draws, registers, returns id
+void bWifiBars(int x, int y, int level, u8 color);
 
-// generic region tap check (lists); call uiAckTap after handling a tap
+// generic region tap check (pixel rects); call uiAckTap after handling a tap
 bool uiTapIn(int x, int y, int w, int h);
 void uiAckTap(void);
 void uiPollTouch(touchPosition tp);
@@ -108,7 +111,7 @@ int utf8ToFont(const unsigned char* in, unsigned char* out, int outMax);
 bool wifiInitRadio(void);
 int  wifiAutoConnectSlots(int slotTrySeconds, int retries, void (*progress)(int slot, int status, const char* ip));
 int  wifiScan(WlanBssDesc* out, int max, int timeoutFrames);
-bool wifiConnectAP(WlanBssDesc* bss, int authType, const char* key, int keyLen,
+int  wifiConnectAP(WlanBssDesc* bss, int authType, const char* key,
 	void (*progress)(int status, const char* ip));
 void wifiDisconnect(void);
 const char* wifiIpStr(void);
