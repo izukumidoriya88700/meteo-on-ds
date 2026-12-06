@@ -162,7 +162,7 @@ void tText(int x, int y, const char* utf8, u8 color, int scale) {
 			unsigned char bits = g[r];
 			if (!bits) continue;
 			for (int c = 0; c < 8; c++) {
-				if (bits & (0x80 >> c)) {
+				if (bits & (0x01 << c)) {
 					if (scale == 1) px(x + c, y + r, color);
 					else tRect(x + c * scale, y + r * scale, scale, scale, color);
 				}
@@ -294,7 +294,7 @@ static void loadConsoleFont(void) {
 		for (int r = 0; r < 8; r++) {
 			unsigned char bits = src[r];
 			for (int c = 0; c < 8; c++) {
-				if (bits & (0x80 >> c)) {
+				if ((bits >> c) & 1) {
 					dst[r * 4 + (c >> 1)] |= (c & 1) ? 0x10 : 0x01;
 				}
 			}
