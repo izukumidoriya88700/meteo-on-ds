@@ -595,6 +595,7 @@ static bool connectSlotsScreen(void) {
 	bTextC(20, tr(L_CONNECTING), P_DGRAY, 2);
 	bTextC(50, tr(L_ST_INIT), P_MGRAY, 1);
 	topProgress(tr(L_CONNECTING));
+	uiShow();
 	swiWaitForVBlank();
 
 	if (!wifiInitRadio()) {
@@ -603,7 +604,7 @@ static bool connectSlotsScreen(void) {
 		return false;
 	}
 
-	int ok = wifiAutoConnectSlots(60 * 45, 2, slotsProgress);
+	int ok = wifiAutoConnectSlots(60 * 20, 1, slotsProgress);
 	if (ok) {
 		bTextC(70, tr(L_ST_OK), P_GREEN, 1);
 		return true;

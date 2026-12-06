@@ -66,6 +66,7 @@ int httpGet(const char* host, const char* path, char* out, int outSize);
 
 // ui
 void uiInit(void);
+void uiShow(void);                           // enable both screens after first full draw
 u8   blendC(u8 c0, u8 c1, int t);           // blend two palette colors (t: 0..256)
 int  uiButtonTouch(void);                 // returns pressed button id this frame or -1
 void uiFrameStart(void);

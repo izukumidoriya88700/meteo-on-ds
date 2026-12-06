@@ -639,15 +639,16 @@ int uiKeyboard(char* out, int maxLen, const char* title) {
 // init
 // ============================================================
 void uiInit(void) {
-	// top screen: 8bpp bitmap
-	videoSetMode(MODE_0_2D | DISPLAY_BG3_ACTIVE);
+	// top screen: 8bpp bitmap (BG3 hidden until the first full frame is drawn
+	// so leftover launcher VRAM never flashes on screen)
+	videoSetMode(MODE_0_2D);
 	vramSetBankA(VRAM_A_MAIN_BG_0x06000000);
 	int bgTop = bgInit(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
 	bgSetPriority(bgTop, 3);
 	fb = (u8*)bgGetGfxPtr(bgTop);
 
 	// bottom screen: 8bpp bitmap
-	videoSetModeSub(MODE_0_2D | DISPLAY_BG3_ACTIVE);
+	videoSetModeSub(MODE_0_2D);
 	vramSetBankC(VRAM_C_SUB_BG_0x06200000);
 	int bgBot = bgInitSub(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
 	bgSetPriority(bgBot, 3);
@@ -658,6 +659,12 @@ void uiInit(void) {
 	for (int i = 0; i < 32; i++) palCommit(i);
 	tClear();
 	bClear();
+}
+
+// turn both screens on once the first frames are fully drawn
+void uiShow(void) {
+	videoSetMode(MODE_0_2D | DISPLAY_BG3_ACTIVE);
+	videoSetModeSub(MODE_0_2D | DISPLAY_BG3_ACTIVE);
 }
 
 // utf8 -> custom font codepage
