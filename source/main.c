@@ -310,6 +310,13 @@ static void fetchWeather(void) {
 	framesSinceFetch = 0;
 }
 
+// push a progress line onto the top status screen (only when it changes)
+static void topProgress(const char* s) {
+	if (strcmp(statusLine, s) == 0) return;
+	snprintf(statusLine, sizeof(statusLine), "%s", s);
+	renderTop();
+}
+
 // ============================================================
 // geocoding (city search)
 // ============================================================
@@ -481,6 +488,7 @@ static bool wifiBusy = false;
 static void wifiProgress(int status, const char* ip) {
 	snprintf(conLine1, sizeof(conLine1), "%s", assocStatusStr(status));
 	snprintf(conLine2, sizeof(conLine2), "%s", ip ? ip : "");
+	topProgress(conLine1);
 	bgPatch(4, 148, 248, 40);
 	bText(10, 152, conLine1, P_DGRAY, 1);
 	if (conLine2[0]) bText(10, 164, conLine2, P_MGRAY, 1);
@@ -576,6 +584,9 @@ static void slotsProgress(int slot, int status, const char* ip) {
 	bTextC(62, buf, P_DGRAY, 1);
 	bTextC(76, assocStatusStr(status), P_MGRAY, 1);
 	if (ip) bTextC(90, ip, P_GREEN, 1);
+	char top[128];
+	snprintf(top, sizeof(top), "%.90s - %.30s", buf, assocStatusStr(status));
+	topProgress(top);
 }
 
 static bool connectSlotsScreen(void) {
@@ -583,10 +594,12 @@ static bool connectSlotsScreen(void) {
 	bGrad(0, 192, P_LBLUE, P_PALE);
 	bTextC(20, tr(L_CONNECTING), P_DGRAY, 2);
 	bTextC(50, tr(L_ST_INIT), P_MGRAY, 1);
+	topProgress(tr(L_CONNECTING));
 	swiWaitForVBlank();
 
 	if (!wifiInitRadio()) {
 		bTextC(70, tr(L_ST_OFF), P_RED, 1);
+		topProgress(tr(L_ST_OFF));
 		return false;
 	}
 
@@ -615,6 +628,7 @@ static void doScan(void) {
 	bClear();
 	bGrad(0, 192, P_LBLUE, P_PALE);
 	bTextC(80, tr(L_WIFI_SCAN), P_MGRAY, 1);
+	topProgress(tr(L_WIFI_SCAN));
 	swiWaitForVBlank();
 	nAps = wifiScan(apList, 16, 60 * 8);
 	apTapped = -1;
@@ -733,6 +747,7 @@ int main(void) {
 		uiFrameStart();
 
 		if (needRedraw && !wifiBusy) {
+			renderTop();
 			switch (view) {
 				case V_MAIN: drawMain(); break;
 				case V_ADD:
