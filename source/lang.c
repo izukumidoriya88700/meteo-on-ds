@@ -62,6 +62,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"No results",
 		"Bad key length",
 		"WPA needs DSi mode",
+		"Station",
+		"Touch to exit",
 	},
 	// ---------- FRANCAIS ----------
 	{
@@ -123,6 +125,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Aucun résultat",
 		"Longueur de clé invalide",
 		"Le WPA exige le mode DSi",
+		"Station",
+		"Touche pour quitter",
 	},
 	// ---------- DEUTSCH ----------
 	{
@@ -184,6 +188,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Keine Ergebnisse",
 		"Ungültige Schlüssellänge",
 		"WPA benötigt den DSi-Modus",
+		"Station",
+		"Tippen zum Beenden",
 	},
 	// ---------- ITALIANO ----------
 	{
@@ -245,6 +251,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Nessun risultato",
 		"Lunghezza chiave non valida",
 		"Il WPA richiede la modalità DSi",
+		"Stazione",
+		"Tocca per uscire",
 	},
 	// ---------- ESPAÑOL ----------
 	{
@@ -306,6 +314,8 @@ static const char* const strs[LANG_COUNT][L_COUNT] = {
 		"Sin resultados",
 		"Longitud de clave inválida",
 		"WPA requiere modo DSi",
+		"Estación",
+		"Toca para salir",
 	},
 };
 

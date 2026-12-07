@@ -8,12 +8,14 @@
 #include <wfc.h>
 #include <fat.h>
 #include <math.h>
+#include <time.h>
 
 static Weather g_wx;
 static bool wxValid = false;
 
 typedef enum {
-	V_CONNECT, V_SETUP, V_MAIN, V_ADD, V_MANAGE, V_WIFI, V_SETTINGS
+	V_CONNECT, V_SETUP, V_MAIN, V_ADD, V_MANAGE, V_WIFI, V_SETTINGS,
+	V_STATION, V_STATION_PICK
 } View;
 
 static View view = V_CONNECT;
@@ -22,6 +24,13 @@ static char statusLine[96] = "";
 static char conLine1[96] = "";
 static char conLine2[96] = "";
 static bool needRedraw = true;
+static int stationCity = 0;
+static u32 framesStation = 0;
+static int stationClockMin = -1;
+static int bMainStation;
+static int bPickBack;
+
+static const int kIvals[5] = { 1, 2, 5, 10, 60 };
 
 static void setStatus(const char* s) {
 	snprintf(statusLine, sizeof(statusLine), "%s", s);
@@ -288,19 +297,112 @@ static void renderTop(void) {
 }
 
 // ============================================================
+// station mode (big always-on weather display)
+// ============================================================
+static const char* windCard(int deg) {
+	static const char* const cards[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+	return cards[(((deg % 360) + 360 + 22) / 45) % 8];
+}
+
+static void drawStationBottom(void) {
+	bCopyFromTop();
+	bGlassRect(48, 176, 160, 14, 4, P_WHITE, P_BTN, P_BTNB);
+	const char* s = tr(L_STATION_EXIT);
+	int w = bTextW(s, 1);
+	bText((256 - w) / 2, 179, s, P_MGRAY, 1);
+}
+
+static void drawStation(void) {
+	int cond = wxValid ? g_wx.cond : C_CLEAR;
+	int isDay = wxValid ? g_wx.isDay : 1;
+
+	tClear();
+	drawWallpaper(cond, isDay);
+	drawStationBottom();
+
+	int level = wifiIsConnected() ? (int)wlmgrGetSignalStrength() : 0;
+	drawWifiBars(232, 6, level, wxValid ? P_WHITE : P_MGRAY);
+
+	time_t tnow = time(NULL);
+	struct tm* tm = localtime(&tnow);
+	if (tm) {
+		char ck[8];
+		snprintf(ck, sizeof(ck), "%02d:%02d", tm->tm_hour, tm->tm_min);
+		tShadowText(8, 8, ck, P_WHITE, 2);
+	}
+
+	if (!wxValid) {
+		tShadowTextC(110, statusLine[0] ? statusLine : tr(L_LOADING), P_WHITE, 1);
+		return;
+	}
+
+	drawWeatherIcon(cond, isDay, 184, 30, 3, isDay ? P_SKY : P_DEEP);
+
+	char buf[64];
+	snprintf(buf, sizeof(buf), "%d", (int)lroundf(dispTemp(g_wx.tempC)));
+	int tw = tTextW(buf, 4);
+	const char* unit = g_cfg.unitF ? "\xF8" "F" : "\xF8" "C";
+	int uw = tTextW(unit, 2);
+	int tx = (256 - tw - uw - 6) / 2;
+	tText(tx + 2, 36, buf, P_BLACK, 4);
+	tText(tx, 34, buf, P_WHITE, 4);
+	tText(tx + tw + 6, 52, unit, P_WHITE, 2);
+
+	snprintf(buf, sizeof(buf), "%.24s", g_cfg.cities[stationCity].name);
+	int w = tTextW(buf, 2);
+	tText((256 - w) / 2 + 1, 75, buf, P_BLACK, 2);
+	tText((256 - w) / 2, 74, buf, P_WHITE, 2);
+
+	snprintf(buf, sizeof(buf), "%s %d%%   %s %d km/h %s",
+		tr(L_HUM), g_wx.humidity, tr(L_WIND),
+		(int)lroundf(g_wx.windKmh), windCard(g_wx.windDir));
+	w = tTextW(buf, 1);
+	tText((256 - w) / 2 + 1, 97, buf, P_BLACK, 1);
+	tText((256 - w) / 2, 96, buf, P_WHITE, 1);
+
+	tGlassRect(4, 110, 248, 76, 6, P_WHITE, P_BTN, P_BTNB);
+	int y = 122;
+	tText(14, y, tr(L_FEELS), P_MGRAY, 1);
+	snprintf(buf, sizeof(buf), "%d\xF8", (int)lroundf(dispTemp(g_wx.feelsC)));
+	tText(96, y, buf, P_DGRAY, 1);
+	tText(132, y, tr(L_SUNRISE), P_MGRAY, 1);
+	tText(198, y, g_wx.sunrise[0] ? g_wx.sunrise : "--:--", P_DGRAY, 1);
+	y += 24;
+	tText(14, y, tr(L_SUNSET), P_MGRAY, 1);
+	tText(96, y, g_wx.sunset[0] ? g_wx.sunset : "--:--", P_DGRAY, 1);
+	tText(132, y, tr(L_UPDATED), P_MGRAY, 1);
+	tText(198, y, g_wx.curTime, P_DGRAY, 1);
+}
+
+static void drawStationPick(void) {
+	bClear();
+	bGrad(0, 192, P_LBLUE, P_PALE);
+	bPickBack = bButton(4, 2, 44, 16, tr(L_BACK), false);
+	bTextC(6, tr(L_STATION), P_DGRAY, 1);
+	for (int i = 0; i < g_cfg.nCities; i++) {
+		int ry = 22 + i * 21;
+		bGlassRect(6, ry, 244, 19, 4, P_WHITE, P_BTN, P_BTNB);
+		char line[48];
+		snprintf(line, sizeof(line), "%.24s", g_cfg.cities[i].name);
+		bText(14, ry + 6, line, (i == stationCity) ? P_ORANGE : P_DGRAY, 1);
+	}
+}
+
+// ============================================================
 // weather fetching
 // ============================================================
 static u32 framesSinceFetch = 0;
 
-static void fetchWeather(void) {
-	if (g_cfg.nCities == 0) return;
+static void fetchWeatherCity(int idx) {
+	if (idx < 0 || idx >= g_cfg.nCities) return;
 	snprintf(statusLine, sizeof(statusLine), "%s", tr(L_LOADING));
-	renderTop();
+	if (view == V_STATION) drawStation();
+	else renderTop();
 	needRedraw = true;
 	swiWaitForVBlank();
 	swiWaitForVBlank();
 	int err = L_ERRNET;
-	if (weatherFetch(&g_cfg.cities[g_cfg.active], &g_wx, &err) == 0) {
+	if (weatherFetch(&g_cfg.cities[idx], &g_wx, &err) == 0) {
 		wxValid = true;
 		setStatus("");
 	} else {
@@ -308,6 +410,17 @@ static void fetchWeather(void) {
 		setStatus(tr(err));
 	}
 	framesSinceFetch = 0;
+}
+
+static void fetchWeather(void) { fetchWeatherCity(g_cfg.active); }
+
+static void enterStation(int idx) {
+	stationCity = idx;
+	fetchWeatherCity(idx);
+	view = V_STATION;
+	framesStation = 0;
+	stationClockMin = -1;
+	needRedraw = true;
 }
 
 // push a progress line onto the top status screen (only when it changes)
@@ -414,7 +527,7 @@ static void drawMain(void) {
 
 		// 6-day forecast
 		for (int i = 0; i < g_wx.nDays && i < 6; i++) {
-			int ry = 88 + i * 13;
+			int ry = 88 + i * 11;
 			char line[64];
 			char dt[8];
 			snprintf(dt, sizeof(dt), "%.2s/%.2s", g_wx.dayDate[i], g_wx.dayDate[i] + 3);
@@ -430,9 +543,10 @@ static void drawMain(void) {
 		}
 	}
 
-	bMainRef = bButton(4, 168, 78, 20, tr(L_REFRESH), false);
-	bMainWifi = bButton(88, 168, 78, 20, tr(L_WIFI), false);
-	bMainSet = bButton(172, 168, 80, 20, tr(L_SETTINGS), false);
+	bMainRef = bButton(4, 152, 122, 18, tr(L_REFRESH), false);
+	bMainWifi = bButton(130, 152, 122, 18, tr(L_WIFI), false);
+	bMainStation = bButton(4, 173, 122, 18, tr(L_STATION), false);
+	bMainSet = bButton(130, 173, 122, 18, tr(L_SETTINGS), false);
 }
 
 static int nGeo = 0;
@@ -468,7 +582,7 @@ static void drawManage(void) {
 	bGrad(0, 192, P_LBLUE, P_PALE);
 	bTextC(2, tr(L_RMCITY), P_DGRAY, 1);
 	for (int i = 0; i < g_cfg.nCities; i++) {
-		int ry = 20 + i * 20;
+		int ry = 20 + i * 18;
 		bGlassRect(6, ry, 200, 18, 4, P_WHITE, P_BTN, P_BTNB);
 		char line[48];
 		snprintf(line, sizeof(line), "%s %.18s", i == g_cfg.active ? "*" : " ", g_cfg.cities[i].name);
@@ -547,28 +661,24 @@ static void drawSettings(void) {
 	static const char* const langNames[LANG_COUNT] = {
 		"English", "Francais", "Deutsch", "Italiano", "Espanol"
 	};
-	struct { const char* label; const char* value; } rows[3] = {
+	char ivalStr[12];
+	if (g_cfg.stationMin == 60) snprintf(ivalStr, sizeof(ivalStr), "1 h");
+	else snprintf(ivalStr, sizeof(ivalStr), "%d min", g_cfg.stationMin);
+
+	struct { const char* label; const char* value; } rows[4] = {
 		{ tr(L_LANGUAGE), langNames[g_cfg.lang] },
 		{ tr(L_UNIT), unitName(g_cfg.unitF) },
 		{ tr(L_SERVER), srvName(g_cfg.server) },
+		{ tr(L_STATION), ivalStr },
 	};
-	for (int i = 0; i < 3; i++) {
-		int ry = 18 + i * 40;
-		bGlassRect(6, ry, 244, 34, 6, P_WHITE, P_BTN, P_BTNB);
-		bText(16, ry + 13, rows[i].label, P_MGRAY, 1);
+	for (int i = 0; i < 4; i++) {
+		int ry = 16 + i * 36;
+		bGlassRect(6, ry, 244, 32, 6, P_WHITE, P_BTN, P_BTNB);
+		bText(16, ry + 12, rows[i].label, P_MGRAY, 1);
 		int vw = bTextW(rows[i].value, 1);
-		bText(160 - vw / 2, ry + 13, rows[i].value, P_DGRAY, 1);
-		bText(120, ry + 13, "<", P_CYAN, 1);
-		bText(212, ry + 13, ">", P_CYAN, 1);
-	}
-
-	const char* hint = tr(L_HINT);
-	const char* nl = strchr(hint, '\n');
-	if (nl) {
-		char h1[64];
-		snprintf(h1, (size_t)(nl - hint) + 1, "%s", hint);
-		bTextC(148, h1, P_MGRAY, 1);
-		bTextC(158, nl + 1, P_MGRAY, 1);
+		bText(160 - vw / 2, ry + 12, rows[i].value, P_DGRAY, 1);
+		bText(120, ry + 12, "<", P_CYAN, 1);
+		bText(212, ry + 12, ">", P_CYAN, 1);
 	}
 
 	bSetBack = bButton(78, 166, 100, 22, tr(L_BACK), false);
@@ -720,9 +830,22 @@ static void nextCity(int dir) {
 }
 
 int main(void) {
+	defaultExceptionHandler();
+	uiInit();
+
+	// boot splash: shown before anything that can block, so the app stays
+	// visible even if FAT or Wi-Fi init hangs
+	tClear();
+	tGrad(0, 192, P_SKY, P_PALE);
+	tShadowTextC(70, tr(L_APPNAME), P_WHITE, 3);
+	tShadowTextC(110, tr(L_LOADING), P_WHITE, 1);
+	bClear();
+	bGrad(0, 192, P_LBLUE, P_PALE);
+	bTextC(88, tr(L_LOADING), P_MGRAY, 1);
+	uiShow();
+
 	fatInitDefault();
 	cfgLoad();
-	uiInit();
 
 	bool connected = connectSlotsScreen();
 
@@ -748,7 +871,7 @@ int main(void) {
 		uiFrameStart();
 
 		if (needRedraw && !wifiBusy) {
-			renderTop();
+			if (view != V_STATION) renderTop();
 			switch (view) {
 				case V_MAIN: drawMain(); break;
 				case V_ADD:
@@ -756,6 +879,8 @@ int main(void) {
 				case V_MANAGE: drawManage(); break;
 				case V_WIFI: drawWifi(); break;
 				case V_SETTINGS: drawSettings(); break;
+				case V_STATION: drawStation(); break;
+				case V_STATION_PICK: drawStationPick(); break;
 				default: break;
 			}
 			needRedraw = false;
@@ -780,6 +905,22 @@ int main(void) {
 		framesSinceFetch++;
 		if (wxValid && framesSinceFetch > 15 * 60 * 60) fetchWeather();
 
+		// station mode: clock tick + configurable auto refresh
+		if (view == V_STATION) {
+			framesStation++;
+			if (framesStation >= (u32)(g_cfg.stationMin * 60 * 60)) {
+				framesStation = 0;
+				fetchWeatherCity(stationCity);
+			}
+			time_t tnow = time(NULL);
+			struct tm* tmn = localtime(&tnow);
+			int curMin = tmn ? tmn->tm_hour * 60 + tmn->tm_min : -1;
+			if (curMin != stationClockMin && wxValid) {
+				stationClockMin = curMin;
+				drawStation();
+			}
+		}
+
 		int btn = uiButtonTouch();
 
 		switch (view) {
@@ -799,6 +940,13 @@ int main(void) {
 					conLine2[0] = 0;
 					doScan();
 					view = V_WIFI;
+				} else if (btn == bMainStation) {
+					if (g_cfg.nCities > 1) {
+						view = V_STATION_PICK;
+						needRedraw = true;
+					} else {
+						enterStation(g_cfg.active);
+					}
 				} else if (btn == bMainSet) {
 					view = V_SETTINGS;
 					needRedraw = true;
@@ -882,7 +1030,7 @@ int main(void) {
 					break;
 				}
 				for (int i = 0; i < g_cfg.nCities; i++) {
-					int ry = 20 + i * 20;
+					int ry = 20 + i * 18;
 					if (uiTapIn(212, ry, 36, 18)) {
 						uiAckTap();
 						if (g_cfg.nCities > 1) {
@@ -937,21 +1085,54 @@ int main(void) {
 					fetchWeather();
 					break;
 				}
-				if (uiTapIn(6, 18, 244, 34)) {
+				if (uiTapIn(6, 16, 244, 32)) {
 					uiAckTap();
 					g_cfg.lang = (g_cfg.lang + 1) % LANG_COUNT;
 					cfgSave();
 					needRedraw = true;
-				} else if (uiTapIn(6, 58, 244, 34)) {
+				} else if (uiTapIn(6, 52, 244, 32)) {
 					uiAckTap();
 					g_cfg.unitF = !g_cfg.unitF;
 					cfgSave();
 					fetchWeather();
-				} else if (uiTapIn(6, 98, 244, 34)) {
+				} else if (uiTapIn(6, 88, 244, 32)) {
 					uiAckTap();
 					g_cfg.server = (g_cfg.server + 1) % SRV_COUNT;
 					cfgSave();
 					fetchWeather();
+				} else if (uiTapIn(6, 124, 244, 32)) {
+					uiAckTap();
+					int idx = 0;
+					for (int i = 0; i < 5; i++)
+						if (kIvals[i] == g_cfg.stationMin) idx = i;
+					g_cfg.stationMin = kIvals[(idx + 1) % 5];
+					cfgSave();
+					needRedraw = true;
+				}
+				break;
+			}
+			case V_STATION_PICK: {
+				if (btn == bPickBack) {
+					view = V_MAIN;
+					needRedraw = true;
+					break;
+				}
+				for (int i = 0; i < g_cfg.nCities; i++) {
+					if (uiTapIn(6, 22 + i * 21, 244, 19)) {
+						uiAckTap();
+						enterStation(i);
+						break;
+					}
+				}
+				break;
+			}
+			case V_STATION: {
+				if ((pressed & KEY_B) || uiTapIn(0, 0, 256, 192)) {
+					uiAckTap();
+					view = V_MAIN;
+					stationClockMin = -1;
+					if (stationCity != g_cfg.active) fetchWeather();
+					needRedraw = true;
 				}
 				break;
 			}

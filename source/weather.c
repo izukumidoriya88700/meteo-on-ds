@@ -78,7 +78,7 @@ static int fetchOpenMeteo(const City* city, Weather* out) {
 	char path[512];
 	snprintf(path, sizeof(path),
 		"/v1/forecast?latitude=%.4f&longitude=%.4f"
-		"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m"
+		"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m"
 		"&hourly=temperature_2m,weather_code"
 		"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
 		"&timezone=auto&forecast_days=6&forecast_hours=24",
@@ -94,6 +94,7 @@ static int fetchOpenMeteo(const City* city, Weather* out) {
 	out->feelsC = jsonNum(cur, "apparent_temperature");
 	out->humidity = (int)jsonNum(cur, "relative_humidity_2m");
 	out->windKmh = jsonNum(cur, "wind_speed_10m");
+	out->windDir = (int)jsonNum(cur, "wind_direction_10m");
 	out->cond = wmoToCond((int)jsonNum(cur, "weather_code"));
 	out->isDay = (int)jsonNum(cur, "is_day");
 
@@ -174,6 +175,7 @@ static int fetchWttr(const City* city, Weather* out) {
 	out->feelsC = jsonNum(cc, "FeelsLikeC");
 	out->humidity = (int)jsonNum(cc, "humidity");
 	out->windKmh = jsonNum(cc, "windspeedKmph");
+	out->windDir = (int)jsonNum(cc, "winddirDegree");
 	out->cond = wttrToCond((int)jsonNum(cc, "weatherCode"));
 	out->isDay = 1;
 

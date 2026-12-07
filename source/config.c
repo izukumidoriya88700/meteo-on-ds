@@ -30,6 +30,7 @@ void cfgLoad(void) {
 	g_cfg.lang = LANG_EN;
 	g_cfg.server = SRV_OPENMETEO;
 	g_cfg.wifiType = -1;
+	g_cfg.stationMin = 5;
 
 	FILE* f = fopen(CFG_PATH, "r");
 	if (!f) return;
@@ -44,6 +45,7 @@ void cfgLoad(void) {
 		if (!strcmp(line, "lang")) g_cfg.lang = atoi(val);
 		else if (!strcmp(line, "unit")) g_cfg.unitF = atoi(val);
 		else if (!strcmp(line, "server")) g_cfg.server = atoi(val);
+		else if (!strcmp(line, "station")) g_cfg.stationMin = atoi(val);
 		else if (!strcmp(line, "active")) g_cfg.active = atoi(val);
 		else if (!strcmp(line, "city")) {
 			// name|lat|lon
@@ -78,6 +80,8 @@ void cfgLoad(void) {
 
 	if (g_cfg.lang >= LANG_COUNT) g_cfg.lang = LANG_EN;
 	if (g_cfg.server >= SRV_COUNT) g_cfg.server = SRV_OPENMETEO;
+	if (g_cfg.stationMin != 1 && g_cfg.stationMin != 2 &&
+		g_cfg.stationMin != 10 && g_cfg.stationMin != 60) g_cfg.stationMin = 5;
 	if (g_cfg.nCities == 0) g_cfg.active = 0;
 	if (g_cfg.active >= g_cfg.nCities) g_cfg.active = 0;
 }
@@ -90,6 +94,7 @@ void cfgSave(void) {
 	fprintf(f, "lang=%d\n", g_cfg.lang);
 	fprintf(f, "unit=%d\n", g_cfg.unitF);
 	fprintf(f, "server=%d\n", g_cfg.server);
+	fprintf(f, "station=%d\n", g_cfg.stationMin);
 	fprintf(f, "active=%d\n", g_cfg.active);
 	char buf[128];
 	for (int i = 0; i < g_cfg.nCities; i++) {

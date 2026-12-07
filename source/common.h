@@ -18,9 +18,10 @@ typedef struct {
 } City;
 
 typedef struct {
-	int lang;      // 0=EN 1=FR 2=DE 3=IT 4=ES
-	int unitF;     // 0=C 1=F
-	int server;    // 0=Open-Meteo 1=wttr.in
+	int lang;        // 0=EN 1=FR 2=DE 3=IT 4=ES
+	int unitF;       // 0=C 1=F
+	int server;      // 0=Open-Meteo 1=wttr.in
+	int stationMin;  // station refresh interval in minutes (1,2,5,10,60)
 	City cities[MAX_CITIES];
 	int nCities;
 	int active;
@@ -34,6 +35,7 @@ typedef struct {
 	int isDay;
 	float tempC, feelsC, windKmh;
 	int humidity;
+	int windDir;     // degrees, 0 = north
 	char curTime[6];   // HH:MM local
 	char sunrise[6];
 	char sunset[6];
@@ -98,6 +100,9 @@ void bRoundRect(int x, int y, int w, int h, int r, u8 fill, u8 border);
 void bGlassRect(int x, int y, int w, int h, int r, u8 cTop, u8 cBot, u8 border);
 void bText(int x, int y, const char* utf8, u8 color, int scale);
 int  bTextW(const char* utf8, int scale);
+void bCircle(int cx, int cy, int r, u8 color);
+void bPixel(int x, int y, u8 color);
+void bCopyFromTop(void);                      // mirror top bitmap onto bottom
 void bTextC(int y, const char* utf8, u8 color, int scale);
 int  bButton(int x, int y, int w, int h, const char* label, bool accent); // draws, registers, returns id
 void bWifiBars(int x, int y, int level, u8 color);

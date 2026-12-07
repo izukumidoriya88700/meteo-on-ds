@@ -60,6 +60,8 @@ enum {
 	L_NORESULTS,
 	L_ST_BADKEY,
 	L_ST_WPA,
+	L_STATION,
+	L_STATION_EXIT,
 	L_COUNT
 };
 

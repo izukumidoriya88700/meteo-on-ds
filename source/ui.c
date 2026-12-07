@@ -432,6 +432,19 @@ void bWifiBars(int x, int y, int level, u8 color) {
 	}
 }
 
+void bPixel(int x, int y, u8 color) { bpx(x, y, color); }
+
+void bCopyFromTop(void) {
+	if (fb && bfb) memcpy(bfb, fb, 256 * 192);
+}
+
+void bCircle(int cx, int cy, int r, u8 color) {
+	for (int y = -r; y <= r; y++) {
+		int w = (int)(0.5f + sqrtf((float)(r * r - y * y)));
+		for (int x = -w; x <= w; x++) bpx(cx + x, cy + y, color);
+	}
+}
+
 // ============================================================
 // touch buttons (pixel rects)
 // ============================================================

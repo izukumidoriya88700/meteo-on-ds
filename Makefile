@@ -20,7 +20,7 @@ INCLUDES := source
 DATA     :=
 GRAPHICS :=
 AUDIO    :=
-ICON     := icon.bmp
+BANNER   := banner.bin
 
 NITRO    :=
 
@@ -45,8 +45,7 @@ ifneq ($(BUILD),$(notdir $(CURDIR)))
 
 export OUTPUT := $(CURDIR)/$(TARGET)
 
-export VPATH := $(CURDIR)/$(subst /,,$(dir $(ICON)))\
-                $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))\
+export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))\
                 $(foreach dir,$(DATA),$(CURDIR)/$(dir))\
                 $(foreach dir,$(GRAPHICS),$(CURDIR)/$(dir))
 
@@ -79,19 +78,10 @@ export INCLUDE  := $(foreach dir,$(INCLUDES),-iquote $(CURDIR)/$(dir))\
                    -I$(CURDIR)/$(BUILD)
 export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-ifeq ($(strip $(ICON)),)
-  icons := $(wildcard *.bmp)
-
-  ifneq (,$(findstring $(TARGET).bmp,$(icons)))
-    export GAME_ICON := $(CURDIR)/$(TARGET).bmp
-  else
-    ifneq (,$(findstring icon.bmp,$(icons)))
-      export GAME_ICON := $(CURDIR)/icon.bmp
-    endif
-  endif
-else
-  export GAME_ICON := $(CURDIR)/$(ICON)
-endif
+# ndstool 2.3.1 mis-converts BMP banners (8bpp -> grayscale garbage, 24bpp
+# -> rejected/empty), so the banner is prebuilt with mkbanner.py and embedded
+# with -t instead of -b.
+export GAME_BANNER := $(CURDIR)/$(BANNER)
 
 .PHONY: $(BUILD) clean
 
@@ -109,7 +99,9 @@ clean:
 else
 
 #---------------------------------------------------------------------------------
-$(OUTPUT).nds: $(OUTPUT).elf $(NITRO_FILES) $(GAME_ICON)
+$(OUTPUT).nds: $(OUTPUT).elf $(NITRO_FILES) $(GAME_BANNER)
+	$(SILENTCMD)ndstool -c $@ -9 $< $(_ARM7_ELF) -t $(GAME_BANNER)
+	$(SILENTMSG) built ... $(notdir $@)
 $(OUTPUT).elf: $(OFILES)
 
 #---------------------------------------------------------------------------------
